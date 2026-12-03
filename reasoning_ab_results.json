@@ -1,0 +1,122 @@
+[
+  {
+    "model": "gemma4-12b-gguf-noreasoning",
+    "cat": "easy",
+    "q": "What is the capital of Australia?",
+    "answer": "It's Canberra.",
+    "think_chars": 0,
+    "ttft_answer": 0.05093216896057129,
+    "total": 0.10800981521606445,
+    "correct": true
+  },
+  {
+    "model": "gemma4-12b-gguf-noreasoning",
+    "cat": "easy",
+    "q": "How many days are in a leap year?",
+    "answer": "There are 366 days in a leap year.",
+    "think_chars": 0,
+    "ttft_answer": 0.04985213279724121,
+    "total": 0.17988204956054688,
+    "correct": true
+  },
+  {
+    "model": "gemma4-12b-gguf-noreasoning",
+    "cat": "math",
+    "q": "A train leaves station A at 60 mph. At the same time another leaves station B, 100 miles away, heading straight toward A at 40 mph. How long until they meet?",
+    "answer": "They'll meet in one hour. Since they're closing the gap at 100 mph, it takes exactly sixty minutes to cover that distance.",
+    "think_chars": 0,
+    "ttft_answer": 0.05546736717224121,
+    "total": 0.39854860305786133,
+    "correct": true
+  },
+  {
+    "model": "gemma4-12b-gguf-noreasoning",
+    "cat": "math",
+    "q": "I have 3 apples. I buy 2 more, give away 1, then double what I have left. How many apples do I have?",
+    "answer": "You'd have 8 apples.",
+    "think_chars": 0,
+    "ttft_answer": 0.05233621597290039,
+    "total": 0.13980627059936523,
+    "correct": true
+  },
+  {
+    "model": "gemma4-12b-gguf-noreasoning",
+    "cat": "logic",
+    "q": "All bloops are razzles. All razzles are lazzles. Are all bloops definitely lazzles?",
+    "answer": "Yeah, they have to be. Since bloops are razzles and all razzles are lazzles, they fall into that category too.",
+    "think_chars": 0,
+    "ttft_answer": 0.051041364669799805,
+    "total": 0.35126233100891113,
+    "correct": true
+  },
+  {
+    "model": "gemma4-12b-gguf-noreasoning",
+    "cat": "logic",
+    "q": "Sally has 3 brothers. Each of her brothers has 2 sisters. How many sisters does Sally have?",
+    "answer": "Sally has one sister.",
+    "think_chars": 0,
+    "ttft_answer": 0.050237178802490234,
+    "total": 0.10560441017150879,
+    "correct": true
+  },
+  {
+    "model": "gemma4-12b-gguf",
+    "cat": "easy",
+    "q": "What is the capital of Australia?",
+    "answer": "It's Canberra.",
+    "think_chars": 937,
+    "ttft_answer": 3.147571086883545,
+    "total": 3.201220989227295,
+    "correct": true
+  },
+  {
+    "model": "gemma4-12b-gguf",
+    "cat": "easy",
+    "q": "How many days are in a leap year?",
+    "answer": "There's 366 days in a leap year.",
+    "think_chars": 921,
+    "ttft_answer": 3.2460477352142334,
+    "total": 3.3847999572753906,
+    "correct": true
+  },
+  {
+    "model": "gemma4-12b-gguf",
+    "cat": "math",
+    "q": "A train leaves station A at 60 mph. At the same time another leaves station B, 100 miles away, heading straight toward A at 40 mph. How long until they meet?",
+    "answer": "They'll meet in one hour, since they're closing the gap at a combined 100 mph.",
+    "think_chars": 1547,
+    "ttft_answer": 5.662213325500488,
+    "total": 5.919947147369385,
+    "correct": true
+  },
+  {
+    "model": "gemma4-12b-gguf",
+    "cat": "math",
+    "q": "I have 3 apples. I buy 2 more, give away 1, then double what I have left. How many apples do I have?",
+    "answer": "You'd end up with 8 apples.",
+    "think_chars": 879,
+    "ttft_answer": 3.42962384223938,
+    "total": 3.5370426177978516,
+    "correct": true
+  },
+  {
+    "model": "gemma4-12b-gguf",
+    "cat": "logic",
+    "q": "All bloops are razzles. All razzles are lazzles. Are all bloops definitely lazzles?",
+    "answer": "Yeah, they're definitely lazzles. Since every bloop is a razzle, and every razzle is a lazzle, it follows.",
+    "think_chars": 2536,
+    "ttft_answer": 8.243645668029785,
+    "total": 8.566723108291626,
+    "correct": true
+  },
+  {
+    "model": "gemma4-12b-gguf",
+    "cat": "logic",
+    "q": "Sally has 3 brothers. Each of her brothers has 2 sisters. How many sisters does Sally have?",
+    "answer": "She's got one sister.",
+    "think_chars": 1157,
+    "ttft_answer": 3.8702266216278076,
+    "total": 3.9455623626708984,
+    "correct": true
+  }
+]
