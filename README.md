@@ -31,6 +31,7 @@ The LLM chat loop is proven: the model answers quickly, concisely, and in a spok
 | `tts.py` | Kokoro-82M speaker: sentence queue, background synthesis thread, playback via sounddevice |
 | `system_prompt_v1.txt` | Earlier prompt draft, kept for comparison |
 | `.venv/` | Python 3.12 venv (uv-managed) with `kokoro`, `sounddevice`, `scipy` — chat.py needs it for `--voice` |
+| `requirements.txt` | Pinned dependencies (bench/edge: requests; voice: kokoro, sounddevice, scipy, numpy) |
 
 ### System prompt (v2, current)
 
@@ -96,4 +97,4 @@ python3 edge_cases.py                  # edge-case interrogation (manual review)
 .venv/bin/python chat.py --voice       # chat REPL with Kokoro TTS (af_heart)
 ```
 
-Requires: `requests` (stdlib otherwise) for bench/edge cases; `.venv` (uv, Python 3.12, kokoro+sounddevice) for chat/voice. Model must be reachable at `localhost:8001`.
+Dependencies: `requirements.txt` (requests for bench/edge cases; kokoro+sounddevice+scipy+numpy for voice). Voice needs the uv-managed `.venv` (Python 3.12): `uv venv --python 3.12 .venv && uv pip install -r requirements.txt`. Model must be reachable at `localhost:8001`.
