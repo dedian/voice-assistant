@@ -15,6 +15,14 @@ warnings.filterwarnings("ignore")  # kokoro/torch deprecation noise
 SAMPLE_RATE = 24000
 REPO_ID = "hexgrad/Kokoro-82M"
 
+# American English voices (lang_code='a'); others exist per language (bf/bm British, jf/jm Japanese, ...)
+VOICES = [
+    "af_alloy", "af_aoede", "af_bella", "af_heart", "af_jessica", "af_kore",
+    "af_nicole", "af_nova", "af_river", "af_sarah", "af_sky",
+    "am_adam", "am_echo", "am_eric", "am_fenrir", "am_liam",
+    "am_michael", "am_onyx", "am_puck", "am_santa",
+]
+
 
 class Speaker:
     def __init__(self, voice="af_heart", lang="a", device="cpu"):
@@ -47,6 +55,9 @@ class Speaker:
             except Exception as e:
                 print(f"[tts error] {e}", flush=True)
             self._q.task_done()
+
+    def set_voice(self, voice: str):
+        self._voice = voice
 
     def say(self, text: str):
         self._q.put(text)

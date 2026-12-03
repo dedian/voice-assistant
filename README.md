@@ -25,7 +25,7 @@ The LLM chat loop is proven: the model answers quickly, concisely, and in a spok
 | File | Purpose |
 |---|---|
 | `bench.py` | Benchmark harness: streams responses, measures TTFT + total latency across sample questions. Also defines `build_system()` (date injection) and `ask_with_messages()` |
-| `chat.py` | Interactive chat REPL: multi-turn, streaming to stdout. Commands: `/quit`, `/reset`, `/prompt` |
+| `chat.py` | Interactive chat REPL: multi-turn, streaming to stdout. Commands: `/quit`, `/reset`, `/prompt`, `/voices [name]` (list/pick TTS voice at runtime) |
 | `edge_cases.py` | Edge-case interrogation suite (ASR typos, lists, ramble bait, adversarial, multi-turn) — prints full responses for manual review |
 | `system_prompt.txt` | Current best system prompt (v2) |
 | `tts.py` | Kokoro-82M speaker: sentence queue, background synthesis thread, playback via sounddevice |
@@ -75,7 +75,7 @@ Tested via `edge_cases.py` (25 single-shot + 3 multi-turn). Handled well: ASR-st
 - **Choice: Kokoro-82M** (researched 2026 landscape: Kokoro = community standard for local voice assistants; Piper = tiny hardware; Chatterbox Turbo = later upgrade for cloned/premium voice; Qwen3-TTS/MOSS Nano = multilingual options).
 - **CPU** (GPU held by llama-swap): ~5–7× realtime steady state, 1.2s load. Fine for sentence streaming.
 - **Sentence streaming**: `chat.py --voice` streams LLM tokens, splits on sentence boundaries, feeds each sentence to a background TTS thread that synthesizes and plays immediately. First sentence starts speaking while the LLM is still generating.
-- **Usage**: `.venv/bin/python chat.py --voice` (voice: `af_heart`, swap with `--tts-voice`).
+- **Usage**: `.venv/bin/python chat.py --voice` (default voice: `af_heart`, swap at startup with `--tts-voice`, or interactively with `/voices` — lists the 20 American-English voices, prompts for a pick, speaks a confirmation).
 - Note: system Python is 3.14; kokoro's spacy dep needs ≤3.12, hence the uv-managed `.venv`.
 
 ## Next steps

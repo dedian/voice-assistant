@@ -84,7 +84,7 @@ def main():
 
     speaker = None
     if args.voice:
-        from tts import Speaker
+        from tts import Speaker, VOICES
 
         speaker = Speaker(voice=args.tts_voice)
         speaker.start()
@@ -109,6 +109,29 @@ def main():
             continue
         if user == "/prompt":
             print(system, "\n")
+            continue
+        if user.startswith("/voices"):
+            if not speaker:
+                print("(voice is off — restart with --voice)")
+                continue
+            args = user.split(maxsplit=1)
+            if len(args) > 1 and args[1] in VOICES:
+                speaker.set_voice(args[1])
+                speaker.say(f"Voice set to {args[1]}. How do I sound now?")
+                speaker.wait()
+                continue
+            print("Available voices (current marked with *):")
+            for v in VOICES:
+                mark = "*" if v == speaker._voice else " "
+                print(f"  {mark} {v}")
+            try:
+                pick = input("pick a voice (or q to keep current): ").strip()
+            except EOFError:
+                pick = "q"
+            if pick in VOICES:
+                speaker.set_voice(pick)
+                speaker.say(f"Voice set to {pick}. How do I sound now?")
+                speaker.wait()
             continue
         messages.append({"role": "user", "content": user})
         print("assistant> ", end="", flush=True)
