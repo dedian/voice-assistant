@@ -7,6 +7,7 @@ prosody, judged 15-0 over per-sentence streaming — see ab_streaming.py). Pass
 --stream-tts to synthesize per sentence as the LLM streams instead.
 
 Commands: /quit (exit), /reset (clear conversation), /prompt (show system prompt)
+With --mic: type ! and Enter to speak a message instead of typing (push-to-talk).
 """
 import argparse
 import json
@@ -83,7 +84,17 @@ def main():
                         help="TTS device: auto = GPU if >=4GB VRAM free, else CPU")
     parser.add_argument("--stream-tts", action="store_true",
                         help="synthesize per sentence as the LLM streams (default: whole response, better prosody)")
+    parser.add_argument("--mic", action="store_true",
+                        help="push-to-talk: type ! to speak a message (faster-whisper STT)")
+    parser.add_argument("--mic-device", type=int, default=13,
+                        help="input device index (default 13 = pipewire default)")
     args = parser.parse_args()
+
+    if args.mic:
+        import threading
+        from stt import get_model
+
+        threading.Thread(target=get_model, daemon=True).start()  # warm the model in the background
 
     system = build_system(open(SYSTEM_PROMPT_FILE).read().strip())
     messages = [{"role": "system", "content": system}]
@@ -95,7 +106,8 @@ def main():
         speaker = Speaker(voice=args.tts_voice, device=args.tts_device)
         speaker.start()
 
-    print(f"Chat with {MODEL} (prompt: {SYSTEM_PROMPT_FILE}, voice: {'on' if args.voice else 'off'})")
+    mic_hint = ", mic: on (type ! to speak)" if args.mic else ""
+    print(f"Chat with {MODEL} (prompt: {SYSTEM_PROMPT_FILE}, voice: {'on' if args.voice else 'off'}{mic_hint})")
     print("Type /quit to exit, /reset to clear history.\n")
 
     while True:
@@ -116,6 +128,24 @@ def main():
         if user == "/prompt":
             print(system, "\n")
             continue
+        if user == "!":
+            if not args.mic:
+                print("(mic is off — restart with --mic)")
+                continue
+            try:
+                from stt import record_ptt, transcribe
+
+                audio = record_ptt(args.mic_device)
+            except (KeyboardInterrupt, EOFError):
+                print("\n(cancelled)")
+                continue
+            heard, elapsed, _dur = transcribe(audio)
+            heard = heard.strip()
+            print(f"[heard] {heard}")
+            if not heard:
+                print("(didn't catch that — try ! again)")
+                continue
+            user = heard
         if user.startswith("/voices"):
             if not speaker:
                 print("(voice is off — restart with --voice)")

@@ -6,17 +6,17 @@ A locally hosted voice assistant built around a fast LLM. Built in small, verifi
 
 ```
 mic → VAD → STT → LLM → TTS → speaker
-                   │          │
-                   │          └── done (Kokoro, sentence-streamed)
-                   └── next (faster-whisper + VAD)
+   (PTT ✅) (next)      │          │
+                       │          └── done (Kokoro, whole-response)
+                       └── done (faster-whisper small.en, push-to-talk)
 ```
 
 - **LLM**: `gemma4-12b-gguf-noreasoning` via llama-swap, OpenAI-compatible API at `http://localhost:8001`
-- **STT**: faster-whisper (planned)
-- **VAD**: silero or webrtcvad (planned)
-- **TTS**: Kokoro-82M (done, CPU, sentence-streamed; Chatterbox Turbo = later upgrade for cloned voice)
+- **STT**: faster-whisper `small.en` (done, CPU int8, push-to-talk; Parakeet TDT 0.6B v3 = documented upgrade path)
+- **VAD**: silero (planned, for the hands-free stage)
+- **TTS**: Kokoro-82M (done, CPU, whole-response by default)
 
-## Current state (steps 1–3: LLM + chat REPL + voice output) ✅
+## Current state (steps 1–4: LLM + chat REPL + voice output + push-to-talk input) ✅
 
 The LLM chat loop is proven: the model answers quickly, concisely, and in a spoken style suitable for later TTS. An interactive multi-turn chat REPL is available for judging the prompt by hand.
 
@@ -25,7 +25,9 @@ The LLM chat loop is proven: the model answers quickly, concisely, and in a spok
 | File | Purpose |
 |---|---|
 | `bench.py` | Benchmark harness: streams responses, measures TTFT + total latency across sample questions. Also defines `build_system()` (date injection) and `ask_with_messages()` |
-| `chat.py` | Interactive chat REPL: multi-turn, streaming to stdout. `--voice` = Kokoro TTS (whole-response by default, `--stream-tts` = per-sentence). Commands: `/quit`, `/reset`, `/prompt`, `/voices [name]` (list/pick TTS voice at runtime) |
+| `chat.py` | Interactive chat REPL: multi-turn, streaming to stdout. `--voice` = Kokoro TTS (whole-response by default, `--stream-tts` = per-sentence). `--mic` = push-to-talk voice input (type `!` to speak). Commands: `/quit`, `/reset`, `/prompt`, `/voices [name]` (list/pick TTS voice at runtime) |
+| `stt.py` | faster-whisper STT: `transcribe()` (WAV path or 16kHz float32 ndarray), `record_ptt()` (push-to-talk capture, pipewire default device), `load_wav()`, `wer()` + benchmark on `ab_streaming/` ground truth |
+| `mic_test.py` | Mic → STT smoke test: push-to-talk capture, transcribe, print, optional `--save` |
 | `ab_streaming.py` | A/B: per-sentence vs whole-response synthesis — same text, both modes, saves WAVs + prints timing + plays pairs |
 | `judge_streaming.py` | Pairwise audio judge on the A/B WAVs (5 matches/pair, shuffled order) |
 | `edge_cases.py` | Edge-case interrogation suite (ASR typos, lists, ramble bait, adversarial, multi-turn) — prints full responses for manual review |
@@ -136,7 +138,7 @@ Researched before implementation (same approach as the TTS side). Sources: HF Op
 
 ## Next steps
 
-1. **Voice input** — faster-whisper `small.en` + push-to-talk first (research above; Parakeet TDT 0.6B v3 = documented upgrade path, Nemotron 3.5 streaming = hands-free stage).
+1. **Hands-free voice input** — Silero VAD + endpointing to drop the push-to-talk key (PTT is done: `chat.py --mic`, type `!`). Then barge-in. Re-test STT accuracy on real mic audio (`mic_samples/`) before committing to small.en — Parakeet TDT 0.6B v3 is the documented upgrade path, Nemotron 3.5 streaming if we go live-mic.
 2. **Full loop** — mic → VAD → STT → LLM (stream) → TTS, with barge-in (TTS side is ready: `chat.py --voice` synthesizes and plays each reply; `--stream-tts` gives per-sentence speak-while-generating for latency).
 3. **Tools / tool calling** — give the assistant actions: function calling via the OpenAI-compatible `tools` parameter (needs verification that gemma4-12b handles structured tool calls reliably), starting with simple utilities (get time/date, calculator, web search) and growing from there.
 4. **Long/short-term memory** — short-term: conversation context beyond a single session; long-term: persistent facts/preferences about the user. Before implementing, research current best practices for memory in local LLM setups (e.g. Mem0, Letta/MemGPT, Graphiti, Zep, Cognee — and simpler DIY options like SQLite + embeddings or a rolling summary).
@@ -153,6 +155,10 @@ python3 edge_cases.py                  # edge-case interrogation (manual review)
 .venv/bin/python chat.py --voice       # chat REPL with Kokoro TTS (af_heart, device auto-detected)
 .venv/bin/python chat.py --voice --tts-device cpu   # force CPU (or cuda)
 .venv/bin/python chat.py --voice --stream-tts       # per-sentence streaming TTS (default is whole-response)
+.venv/bin/python chat.py --voice --mic              # full loop: type ! to speak, Kokoro speaks the reply
+.venv/bin/python stt.py                             # STT benchmark on ab_streaming/ ground truth (WER + RTF)
+.venv/bin/python stt.py some.wav                    # transcribe a single WAV
+.venv/bin/python mic_test.py --save mic_samples/x.wav   # mic → STT smoke test
 .venv/bin/python ab_streaming.py                    # A/B: streaming vs whole-response synthesis (saves WAVs + plays)
 .venv/bin/python judge_streaming.py                 # pairwise audio judge on the A/B WAVs
 .venv/bin/python prosody_tune.py --pairwise --voice af_heart   # prosody tuning (5 candidates, pairwise judge)

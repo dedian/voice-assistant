@@ -23,15 +23,19 @@ DEVICE = "cpu"
 COMPUTE = "int8"
 TARGET_SR = 16000  # faster-whisper expects 16kHz float32 mono when given an array
 
+import threading
+
 _model = None
+_model_lock = threading.Lock()
 
 
 def get_model(size: str = DEFAULT_MODEL) -> WhisperModel:
     global _model
-    if _model is None:
-        t0 = time.time()
-        _model = WhisperModel(size, device=DEVICE, compute_type=COMPUTE)
-        print(f"[stt] loaded {size} on {DEVICE} ({COMPUTE}) in {time.time()-t0:.1f}s")
+    with _model_lock:
+        if _model is None:
+            t0 = time.time()
+            _model = WhisperModel(size, device=DEVICE, compute_type=COMPUTE)
+            print(f"[stt] loaded {size} on {DEVICE} ({COMPUTE}) in {time.time()-t0:.1f}s")
     return _model
 
 
@@ -66,6 +70,39 @@ def transcribe(audio, size: str = DEFAULT_MODEL) -> tuple[str, float, float]:
                                      vad_filter=False, condition_on_previous_text=False)
     text = " ".join(s.text.strip() for s in segments)
     return text, time.time() - t0, info.duration
+
+
+def record_ptt(device: int = 13) -> np.ndarray:
+    """Push-to-talk capture: records until Enter. Returns float32 mono 16kHz.
+
+    Default device 13 = pipewire default (stable, no xruns; raw ALSA hw devices
+    overflow under the GIL at small block sizes). Records at the device's native
+    rate, resamples to 16kHz, trims up to 1.5s of trailing silence.
+    """
+    import sounddevice as sd
+    from scipy.signal import resample_poly
+
+    dev_sr = int(sd.query_devices(device)["default_samplerate"])
+    chunks: list[np.ndarray] = []
+
+    def callback(indata, frames, t, status):
+        if status:
+            print(f"[mic] {status}")
+        chunks.append(indata.copy())
+
+    with sd.InputStream(device=device, samplerate=dev_sr, channels=1, dtype="float32",
+                        callback=callback, blocksize=dev_sr // 20):
+        input("speaking... press Enter when done\n")
+    audio = np.concatenate(chunks, axis=0).squeeze() if chunks else np.zeros(0, np.float32)
+    if dev_sr != TARGET_SR:
+        g = __import__('math').gcd(dev_sr, TARGET_SR)
+        audio = resample_poly(audio, TARGET_SR // g, dev_sr // g)
+    # cut up to 1.5s of trailing silence
+    if len(audio) > TARGET_SR * 1.5:
+        tail = audio[-int(TARGET_SR * 1.5):]
+        if np.abs(tail).max() < 0.01:
+            audio = audio[:-TARGET_SR]
+    return audio
 
 
 # --- WER (word error rate) against known ground truth -----------------------
