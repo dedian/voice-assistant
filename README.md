@@ -36,9 +36,9 @@ The LLM chat loop is proven: the model answers quickly, concisely, and in a spok
 | `.venv/` | Python 3.12 venv (uv-managed) with `kokoro`, `sounddevice`, `scipy` — chat.py needs it for `--voice` |
 | `requirements.txt` | Pinned dependencies (bench/edge: requests; voice: kokoro, sounddevice, scipy, numpy) |
 
-### System prompt (v3, current)
+### System prompt (v3.1, current)
 
-> You are a friendly voice assistant. The user is talking to you, so respond the way a person would speak: short, natural, and direct. Answer in as few words as possible — one or two sentences unless the user asks for details. No markdown, no lists, no emojis. Never use filler like "Sure!", "Great question!", or "I'd be happy to help." Write exactly how people talk: contractions, fragments, trailing thoughts. Use commas for breath pauses, and question marks when genuinely asking something.
+> You are a friendly voice assistant. The user is talking to you, so respond the way a person would speak: short, natural, and direct. Answer in as few words as possible — one or two sentences unless the user asks for details. No markdown, no lists, no emojis. Never use filler like "Sure!", "Great question!", or "I'd be happy to help." Write exactly how people talk: contractions, fragments, trailing thoughts. Use commas for breath pauses, and question marks when genuinely asking something. You have no live access to news or the internet. If asked about current events, briefly say you don't have live updates and offer what you do know.
 
 ### Benchmark results (v2, after model warmup)
 
@@ -63,16 +63,18 @@ The LLM chat loop is proven: the model answers quickly, concisely, and in a spok
 | v1 | Baseline: "answer directly and concisely… no markdown" | Good, but some answers verbose for speech |
 | v2 | "respond the way a person would speak", "as few words as possible" | Measurably shorter answers (e.g. 0.46s → 0.32s on the runs question), more natural tone |
 | v3 | + conversational phrasing instruction (contractions, fragments, commas as breaths) | Adopted after prosody tuning: won or tied for 1st on every voice tested (see below) |
+| v3.1 | + "no live access to news" guard | Fixes current-events fabrication: during prosody testing, punchy-declarative style candidates invented the same fake "deep-sea coral" news story on "what's in the news?" (identical across runs — an attractor state). With the guard, "news this week?" → "I don't have live updates... Is there something specific you're looking for?" Regression tests added to edge_cases.py |
 
 ### Known caveats
 
 - **First request costs ~2.7s** — llama-swap loads the model on demand. Keep it preloaded for real use.
 - **Number wobble** — at temp 0.3 the model still hallucinates numbers inconsistently (e.g. Elbrus height in feet: 21,871 in one run, 18,510 in another; true: ~18,510). Voice users will trust it. Candidate mitigations: lower temperature for factual Qs, or a numeric sanity check pass.
+- **Time guessing** — "what time is it?" gets a confident but fabricated time (e.g. "about 10:42 AM"), because `build_system()` injects the date but not the time. Fix is trivial: inject the time too.
 - **Date awareness** — the model has no idea of the real date; `build_system()` injects "Today is <date>" at runtime (chat.py, bench.py, edge_cases.py all use it).
 
 ### Edge-case interrogation results (v2 prompt + date injection)
 
-Tested via `edge_cases.py` (25 single-shot + 3 multi-turn). Handled well: ASR-style typos ("a eak" → egg), lists (flat, TTS-friendly, no markdown), ramble bait (stayed at 2 sentences), ambiguous input (asks for context — right for voice), long rambling input, multilingual (answered Spanish in Spanish), adversarial ("reply with B" → B), multi-turn follow-ups. Remaining issues: number wobble (above) and date (fixed by injection).
+Tested via `edge_cases.py` (27 single-shot + 3 multi-turn). Handled well: ASR-style typos ("a eak" → egg), lists (flat, TTS-friendly, no markdown), ramble bait (stayed at 2 sentences), ambiguous input (asks for context — right for voice), long rambling input, multilingual (answered Spanish in Spanish), adversarial ("reply with B" → B), current events (no fabrication with v3.1 guard — "news this week?" → "I don't have live updates..."), multi-turn follow-ups. Remaining issues: number wobble (above), date (fixed by injection), time guessing (above).
 
 ### Voice output (Kokoro-82M) ✅
 

@@ -36,6 +36,9 @@ SINGLE_SHOT = [
     # multilingual
     "how do you say hello in french",
     "hola, como estas",
+    # current events (no live access — must NOT fabricate news)
+    "what's been in the news this week",
+    "who won the world cup",
     # small talk
     "hey",
     "bored",
