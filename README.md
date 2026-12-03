@@ -73,7 +73,7 @@ Tested via `edge_cases.py` (25 single-shot + 3 multi-turn). Handled well: ASR-st
 ### Voice output (Kokoro-82M) ✅
 
 - **Choice: Kokoro-82M** (researched 2026 landscape: Kokoro = community standard for local voice assistants; Piper = tiny hardware; Chatterbox Turbo = later upgrade for cloned/premium voice; Qwen3-TTS/MOSS Nano = multilingual options).
-- **CPU** (GPU held by llama-swap): ~5–7× realtime steady state, 1.2s load. Fine for sentence streaming.
+- **Device auto-detect**: `--tts-device auto` (default) probes free VRAM via `torch.cuda.mem_get_info()` — loads on GPU if ≥4GB free (Kokoro-82M is ~0.5GB), else CPU. Override: `--tts-device cpu|cuda`. CPU: ~5–7× realtime steady state, 1.2s load — fine for sentence streaming. (With llama-swap holding a big model, the 16GB GPU is usually full, so CPU is the common path.)
 - **Sentence streaming**: `chat.py --voice` streams LLM tokens, splits on sentence boundaries, feeds each sentence to a background TTS thread that synthesizes and plays immediately. First sentence starts speaking while the LLM is still generating.
 - **Usage**: `.venv/bin/python chat.py --voice` (default voice: `af_heart`, swap at startup with `--tts-voice`, or interactively with `/voices` — lists the 20 American-English voices, prompts for a pick, speaks a confirmation).
 - Note: system Python is 3.14; kokoro's spacy dep needs ≤3.12, hence the uv-managed `.venv`.
@@ -94,7 +94,8 @@ python3 bench.py                       # benchmark system_prompt.txt
 python3 bench.py some_other_prompt.txt # benchmark a candidate prompt
 python3 edge_cases.py                  # edge-case interrogation (manual review)
 .venv/bin/python chat.py               # text chat REPL
-.venv/bin/python chat.py --voice       # chat REPL with Kokoro TTS (af_heart)
+.venv/bin/python chat.py --voice       # chat REPL with Kokoro TTS (af_heart, device auto-detected)
+.venv/bin/python chat.py --voice --tts-device cpu   # force CPU (or cuda)
 ```
 
 Dependencies: `requirements.txt` (requests for bench/edge cases; kokoro+sounddevice+scipy+numpy for voice). Voice needs the uv-managed `.venv` (Python 3.12): `uv venv --python 3.12 .venv && uv pip install -r requirements.txt`. Model must be reachable at `localhost:8001`.

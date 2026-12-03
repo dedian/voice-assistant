@@ -77,6 +77,8 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--voice", action="store_true", help="speak replies with Kokoro TTS")
     parser.add_argument("--tts-voice", default="af_heart")
+    parser.add_argument("--tts-device", default="auto", choices=["auto", "cpu", "cuda"],
+                        help="TTS device: auto = GPU if >=4GB VRAM free, else CPU")
     args = parser.parse_args()
 
     system = build_system(open(SYSTEM_PROMPT_FILE).read().strip())
@@ -86,7 +88,7 @@ def main():
     if args.voice:
         from tts import Speaker, VOICES
 
-        speaker = Speaker(voice=args.tts_voice)
+        speaker = Speaker(voice=args.tts_voice, device=args.tts_device)
         speaker.start()
 
     print(f"Chat with {MODEL} (prompt: {SYSTEM_PROMPT_FILE}, voice: {'on' if args.voice else 'off'})")

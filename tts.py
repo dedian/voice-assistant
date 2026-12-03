@@ -24,8 +24,28 @@ VOICES = [
 ]
 
 
+MIN_FREE_VRAM = 4 * 1024**3  # Kokoro-82M is tiny (~0.5GB); 4GB free is plenty of headroom
+
+
+def pick_device(prefer: str = "auto") -> str:
+    """auto: use CUDA if torch sees the GPU with enough free VRAM, else CPU."""
+    if prefer != "auto":
+        return prefer
+    try:
+        import torch
+
+        if torch.cuda.is_available():
+            free, _ = torch.cuda.mem_get_info()
+            if free >= MIN_FREE_VRAM:
+                return "cuda"
+            print(f"[tts] GPU busy ({free / 1024**3:.1f}GB free < {MIN_FREE_VRAM / 1024**3:.0f}GB), using CPU")
+    except Exception:
+        pass
+    return "cpu"
+
+
 class Speaker:
-    def __init__(self, voice="af_heart", lang="a", device="cpu"):
+    def __init__(self, voice="af_heart", lang="a", device="auto"):
         self._voice = voice
         self._q: "queue.Queue[str | None]" = queue.Queue()
         self._thread = None
@@ -36,6 +56,7 @@ class Speaker:
     def start(self):
         from kokoro import KPipeline  # lazy: import is slow
 
+        self._device = pick_device(self._device)
         print(f"[tts] loading Kokoro on {self._device} (voice: {self._voice})...", flush=True)
         self._pipe = KPipeline(repo_id=REPO_ID, lang_code=self._lang, device=self._device)
         self._thread = threading.Thread(target=self._run, daemon=True)
