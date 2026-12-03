@@ -31,16 +31,34 @@ REASON = "gemma4-12b-gguf"
 SYSTEM = open("system_prompt.txt").read().strip() + f"\n\nToday is {date.today().strftime('%A, %B %d, %Y')}."
 
 # (category, question, [acceptable answer substrings], [wrong-answer substrings])
-QUESTIONS = [
+STANDARD_QUESTIONS = [
     ("easy", "What is the capital of Australia?", ["canberra"], ["sydney"]),
     ("easy", "How many days are in a leap year?", ["366"], []),
     ("math", "A train leaves station A at 60 mph. At the same time another leaves station B, 100 miles away, heading straight toward A at 40 mph. How long until they meet?",
             ["1 hour", "one hour", "60 minutes", "1.0 hour"], []),
     ("math", "I have 3 apples. I buy 2 more, give away 1, then double what I have left. How many apples do I have?",
             ["8"], []),
-    ("logic", "All bloops are razzles. All razzles are lazzles. Are all bloops definitely lazzles?", ["yes"], ["no, "]),
+    ("logic", "All bloops are razzles. All razzles are lazzles. Are all bloops definitely lazzles?",
+            ["yes", "yeah", "definitely lazzles", "they have to be"], ["they are not", "not all"]),
     ("logic", "Sally has 3 brothers. Each of her brothers has 2 sisters. How many sisters does Sally have?",
             ["1 sister", "one sister", "just one", " only one"], []),
+]
+
+# Genuinely hard: cognitive-reflection style. Fast one-shot answering tends to
+# give the intuitive-but-wrong answer; working it through gets it right.
+HARD_QUESTIONS = [
+    ("rate", "It takes 5 machines 5 minutes to make 5 widgets. How long does it take 100 machines to make 100 widgets?",
+            ["5 minutes", "5 min", "five minutes", "5 minute"], ["100 minutes", "100 min", "20 minutes"]),
+    ("arith", "A bat and a ball cost $1.10 in total. The bat costs $1.00 more than the ball. How much does the ball cost?",
+            ["5 cents", "$0.05", "0.05", "five cents", "5c"], ["10 cents", "$0.10", "0.10", "10c"]),
+    ("age", "When I was 8 years old, my sister was half my age. I am 40 now. How old is my sister?",
+            ["36"], ["20"]),
+    ("chain", "Start with 7 times 8. Add 15. Subtract 6. Divide by 5. Square the result. What number do you end up with?",
+            ["169"], ["196", "144"]),
+    ("deduce", "Anna, Ben, and Cara each own exactly one pet: a cat, a dog, and a bird. Anna does not own the cat. Ben owns the bird. Who owns the cat?",
+            ["cara"], ["anna", "ben"]),  # bad judged on first sentence only (see correct())
+    ("trick", "A farmer has 17 sheep. All but 9 die. How many sheep are left?",
+            ["9"], ["8"]),
 ]
 
 
@@ -79,23 +97,31 @@ def stream_once(model: str, question: str):
 
 
 def correct(answer: str, good, bad) -> bool:
-    a = answer.lower()
-    if any(b in a for b in bad):
+    # "good" may appear anywhere; "bad" only disqualifies if it's in the
+    # CONCLUSION (first sentence) — explanations legitimately reference the
+    # other options ("Since Ben has the bird and Anna doesn't..." is fine).
+    import re
+    a = answer.strip().lower()
+    first = re.split(r"(?<=[.!?])\s+", a, maxsplit=1)[0]
+    if any(b in first for b in bad):
         return False
     return any(g in a for g in good)
 
 
-def run_model(model: str) -> list[dict]:
+def run_model(model: str, questions: list, label: str, warmed: dict) -> list[dict]:
     # warm/swap: one throwaway call so the model is resident before we time
-    t0 = time.time()
-    stream_once(model, "Reply with just: ok")
-    swap = time.time() - t0
-    print(f"\n=== {model}  (swap/load {swap:.1f}s) ===")
+    if not warmed.get(model):
+        t0 = time.time()
+        stream_once(model, "Reply with just: ok")
+        print(f"\n=== {model}  (swap/load {time.time()-t0:.1f}s) ===")
+        warmed[model] = True
+    else:
+        print(f"\n=== {model}  (already loaded) ===")
     out = []
-    for cat, q, good, bad in QUESTIONS:
+    for cat, q, good, bad in questions:
         ans, think, ttft, total = stream_once(model, q)
         ok = correct(ans, good, bad)
-        row = {"model": model, "cat": cat, "q": q, "answer": ans.strip(),
+        row = {"model": model, "set": label, "cat": cat, "q": q, "answer": ans.strip(),
                "think_chars": think, "ttft_answer": ttft, "total": total, "correct": ok}
         out.append(row)
         flag = "OK " if ok else "MISS"
@@ -106,9 +132,11 @@ def run_model(model: str) -> list[dict]:
 
 
 def main():
-    a = run_model(NOREASON)
-    b = run_model(REASON)
-    rows = a + b
+    warmed = {}
+    rows = []
+    for label, qs in (("standard", STANDARD_QUESTIONS), ("hard", HARD_QUESTIONS)):
+        for model in (NOREASON, REASON):
+            rows += run_model(model, qs, label, warmed)
     with open("reasoning_ab_results.json", "w") as f:
         json.dump(rows, f, indent=2)
 
@@ -119,11 +147,16 @@ def main():
                 sum(ttfts) / len(ttfts) if ttfts else 0,
                 sum(r["total"] for r in rs) / n)
 
-    print("\n" + "=" * 60)
-    print(f"{'':22}{'correct%':>10}{'avg ttft':>12}{'avg total':>12}")
-    for name, rs in ((NOREASON, a), (REASON, b)):
-        c, t, tot = agg(rs)
-        print(f"{name:22}{c:9.0f}%{t:11.2f}s{tot:11.2f}s")
+    print("\n" + "=" * 66)
+    print(f"{'set':10}{'model':26}{'correct':>10}{'avg ttft':>12}{'avg total':>12}")
+    for label in ("standard", "hard"):
+        for name in (NOREASON, REASON):
+            rs = [r for r in rows if r["set"] == label and r["model"] == name]
+            if not rs:
+                continue
+            c, t, tot = agg(rs)
+            short = name.replace("gemma4-12b-gguf", "gemma4-12b")
+            print(f"{label:10}{short:26}{c:9.0f}%{t:11.2f}s{tot:11.2f}s")
     print("\nsaved reasoning_ab_results.json")
 
 
