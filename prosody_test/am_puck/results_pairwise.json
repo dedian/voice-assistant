@@ -1,0 +1,355 @@
+{
+  "wins": {
+    "baseline": 5,
+    "pauses": 4,
+    "rhythm": 7,
+    "conversational": 7,
+    "faster": 7
+  },
+  "ties": {
+    "baseline": 0,
+    "pauses": 0,
+    "rhythm": 0,
+    "conversational": 0,
+    "faster": 0
+  },
+  "matrix": {
+    "baseline": {
+      "baseline": 0,
+      "pauses": 2,
+      "rhythm": 1,
+      "conversational": 1,
+      "faster": 1
+    },
+    "pauses": {
+      "baseline": 1,
+      "pauses": 0,
+      "rhythm": 1,
+      "conversational": 1,
+      "faster": 1
+    },
+    "rhythm": {
+      "baseline": 2,
+      "pauses": 2,
+      "rhythm": 0,
+      "conversational": 1,
+      "faster": 2
+    },
+    "conversational": {
+      "baseline": 2,
+      "pauses": 2,
+      "rhythm": 2,
+      "conversational": 0,
+      "faster": 1
+    },
+    "faster": {
+      "baseline": 2,
+      "pauses": 2,
+      "rhythm": 1,
+      "conversational": 2,
+      "faster": 0
+    }
+  },
+  "details": [
+    {
+      "pair": [
+        "baseline",
+        "pauses"
+      ],
+      "prompt": 0,
+      "a_is": "pauses",
+      "winner": "baseline",
+      "reason": "Reply B sounds more natural and has better flow compared to the slightly flatter delivery in Reply A."
+    },
+    {
+      "pair": [
+        "baseline",
+        "pauses"
+      ],
+      "prompt": 1,
+      "a_is": "baseline",
+      "winner": "pauses",
+      "reason": "Reply B has a more natural and conversational flow with varied pitch and pacing, whereas Reply A sounds somewhat flat and robotic."
+    },
+    {
+      "pair": [
+        "baseline",
+        "pauses"
+      ],
+      "prompt": 2,
+      "a_is": "baseline",
+      "winner": "baseline",
+      "reason": "Reply A has a more natural flow and expressive intonation compared to the somewhat flatter delivery of Reply B."
+    },
+    {
+      "pair": [
+        "baseline",
+        "rhythm"
+      ],
+      "prompt": 0,
+      "a_is": "baseline",
+      "winner": "baseline",
+      "reason": "Reply A has a more natural, conversational flow and better pacing compared to the slightly more robotic cadence of Reply B."
+    },
+    {
+      "pair": [
+        "baseline",
+        "rhythm"
+      ],
+      "prompt": 1,
+      "a_is": "rhythm",
+      "winner": "rhythm",
+      "reason": "Reply A sounds much more natural and has a better flow of information compared to the repetitive and artificial phrasing in Reply B."
+    },
+    {
+      "pair": [
+        "baseline",
+        "rhythm"
+      ],
+      "prompt": 2,
+      "a_is": "rhythm",
+      "winner": "rhythm",
+      "reason": "Reply A has a more natural and engaging flow with expressive pitch variation, whereas B sounds slightly more monotonic and rehearsed."
+    },
+    {
+      "pair": [
+        "baseline",
+        "conversational"
+      ],
+      "prompt": 0,
+      "a_is": "conversational",
+      "winner": "baseline",
+      "reason": "Reply B has a more natural, fluid flow and conversational rhythm compared to the slightly more robotic pacing of Reply A."
+    },
+    {
+      "pair": [
+        "baseline",
+        "conversational"
+      ],
+      "prompt": 1,
+      "a_is": "baseline",
+      "winner": "conversational",
+      "reason": "Reply B has a much more natural and conversational flow, while A feels slightly robotic and flat."
+    },
+    {
+      "pair": [
+        "baseline",
+        "conversational"
+      ],
+      "prompt": 2,
+      "a_is": "baseline",
+      "winner": "conversational",
+      "reason": "Reply B has a much more natural, conversational flow and better prosody compared to the somewhat robotic and flat delivery of Reply A."
+    },
+    {
+      "pair": [
+        "baseline",
+        "faster"
+      ],
+      "prompt": 0,
+      "a_is": "baseline",
+      "winner": "faster",
+      "reason": "Reply B has a more natural, conversational flow and varied intonation compared to the slightly more robotic pace of Reply A."
+    },
+    {
+      "pair": [
+        "baseline",
+        "faster"
+      ],
+      "prompt": 1,
+      "a_is": "baseline",
+      "winner": "faster",
+      "reason": "Reply B has a more natural, conversational flow with better pacing and inflection compared to the slightly flatter delivery of Reply A."
+    },
+    {
+      "pair": [
+        "baseline",
+        "faster"
+      ],
+      "prompt": 2,
+      "a_is": "faster",
+      "winner": "baseline",
+      "reason": "Reply B has a more natural, conversational flow and better rhythmic pacing compared to the slightly more rigid delivery of Reply A."
+    },
+    {
+      "pair": [
+        "pauses",
+        "rhythm"
+      ],
+      "prompt": 0,
+      "a_is": "pauses",
+      "winner": "pauses",
+      "reason": "Reply A has a more natural, fluid flow, whereas Reply B feels slightly more disjointed in its pacing."
+    },
+    {
+      "pair": [
+        "pauses",
+        "rhythm"
+      ],
+      "prompt": 1,
+      "a_is": "pauses",
+      "winner": "rhythm",
+      "reason": "Reply B has a more natural, conversational flow and better rhythmic pacing than Reply A."
+    },
+    {
+      "pair": [
+        "pauses",
+        "rhythm"
+      ],
+      "prompt": 2,
+      "a_is": "rhythm",
+      "winner": "rhythm",
+      "reason": "Reply A has a much more natural and fluid rhythm with varied pacing, whereas B sounds slightly more mechanical in its delivery."
+    },
+    {
+      "pair": [
+        "pauses",
+        "conversational"
+      ],
+      "prompt": 0,
+      "a_is": "conversational",
+      "winner": "pauses",
+      "reason": "Reply B has a more natural and conversational flow, whereas Reply A sounds slightly more mechanical and repetitive."
+    },
+    {
+      "pair": [
+        "pauses",
+        "conversational"
+      ],
+      "prompt": 1,
+      "a_is": "pauses",
+      "winner": "conversational",
+      "reason": "Reply B sounds much more like a natural conversation with its shorter phrasing and varied pacing, whereas A sounds overly formal and robotic."
+    },
+    {
+      "pair": [
+        "pauses",
+        "conversational"
+      ],
+      "prompt": 2,
+      "a_is": "conversational",
+      "winner": "conversational",
+      "reason": "Reply A has a more natural, conversational flow and varied pitch, whereas Reply B sounds slightly more robotic and monotone."
+    },
+    {
+      "pair": [
+        "pauses",
+        "faster"
+      ],
+      "prompt": 0,
+      "a_is": "faster",
+      "winner": "faster",
+      "reason": "The delivery in A is smoother and feels more like a natural conversational response than the slightly more formal and structured delivery in B."
+    },
+    {
+      "pair": [
+        "pauses",
+        "faster"
+      ],
+      "prompt": 1,
+      "a_is": "pauses",
+      "winner": "pauses",
+      "reason": "Reply A has a much more natural, conversational flow and varied pitch compared to the somewhat flat and robotic delivery of Reply B."
+    },
+    {
+      "pair": [
+        "pauses",
+        "faster"
+      ],
+      "prompt": 2,
+      "a_is": "faster",
+      "winner": "faster",
+      "reason": "Reply A has a more natural flow and fluid pacing, whereas Reply B feels slightly more segmented."
+    },
+    {
+      "pair": [
+        "rhythm",
+        "conversational"
+      ],
+      "prompt": 0,
+      "a_is": "conversational",
+      "winner": "conversational",
+      "reason": "Reply A sounds more natural and conversational, whereas Reply B feels slightly more robotic and stiff."
+    },
+    {
+      "pair": [
+        "rhythm",
+        "conversational"
+      ],
+      "prompt": 1,
+      "a_is": "rhythm",
+      "winner": "rhythm",
+      "reason": "Reply A has a much more natural and engaging flow, whereas Reply B feels robotic and lacks expressive prosody."
+    },
+    {
+      "pair": [
+        "rhythm",
+        "conversational"
+      ],
+      "prompt": 2,
+      "a_is": "rhythm",
+      "winner": "conversational",
+      "reason": "Reply B sounds more natural and conversational with better phrasing and flow compared to the slightly formal delivery of Reply A."
+    },
+    {
+      "pair": [
+        "rhythm",
+        "faster"
+      ],
+      "prompt": 0,
+      "a_is": "faster",
+      "winner": "faster",
+      "reason": "Reply A has a much more natural flow and varied prosody compared to the flatter, more mechanical delivery of Reply B."
+    },
+    {
+      "pair": [
+        "rhythm",
+        "faster"
+      ],
+      "prompt": 1,
+      "a_is": "rhythm",
+      "winner": "rhythm",
+      "reason": "Reply A sounds like a natural human voice, while Reply B contains significant audio glitches and distortions at the beginning."
+    },
+    {
+      "pair": [
+        "rhythm",
+        "faster"
+      ],
+      "prompt": 2,
+      "a_is": "rhythm",
+      "winner": "rhythm",
+      "reason": "Reply A has a more natural, conversational flow with better pacing and emphasis on key words compared to the slightly more robotic delivery of B."
+    },
+    {
+      "pair": [
+        "conversational",
+        "faster"
+      ],
+      "prompt": 0,
+      "a_is": "conversational",
+      "winner": "faster",
+      "reason": "Reply B has a more natural and fluid flow with better rhythmic pacing compared to the slightly more mechanical cadence of A."
+    },
+    {
+      "pair": [
+        "conversational",
+        "faster"
+      ],
+      "prompt": 1,
+      "a_is": "faster",
+      "winner": "faster",
+      "reason": "Reply A sounds much more natural and human-like in its phrasing and rhythm compared to the slightly more robotic flow of Reply B."
+    },
+    {
+      "pair": [
+        "conversational",
+        "faster"
+      ],
+      "prompt": 2,
+      "a_is": "faster",
+      "winner": "conversational",
+      "reason": "Reply B has a more natural, conversational flow with varied pacing and emotional inflection compared to the more rigid delivery of Reply A."
+    }
+  ]
+}

@@ -1,0 +1,102 @@
+{
+  "baseline": [
+    {
+      "prompt": 0,
+      "score": 10.0,
+      "comment": "The delivery is exceptionally natural, featuring perfect pacing and a warm, conversational flow that mimics human speech patterns.",
+      "text": "I don't have a physical location, so I can't check the local weather."
+    },
+    {
+      "prompt": 1,
+      "score": 9.0,
+      "comment": "The delivery is very natural and maintains a smooth, conversational flow with appropriate pacing.",
+      "text": "Since I don't have access to live news feeds, I can't tell you what happened in the real world today."
+    },
+    {
+      "prompt": 2,
+      "score": 10.0,
+      "comment": "The delivery is exceptionally natural, with smooth transitions, appropriate pacing, and expressive pitch variation that conveys genuine interest.",
+      "text": "I would choose Leonardo da Vinci because I'd love to hear about how he approached his inventions and art."
+    }
+  ],
+  "pauses": [
+    {
+      "prompt": 0,
+      "score": 9.0,
+      "comment": "The delivery is very natural with excellent pacing and smooth transitions between ideas.",
+      "text": "I don't have a physical location... it stays consistent in my digital space."
+    },
+    {
+      "prompt": 1,
+      "score": 9.0,
+      "comment": "The delivery is clear, well-paced, and maintains a natural, conversational flow throughout the explanation.",
+      "text": "I don't have access to a live news feed to see what happened specifically this week; I can only discuss events from my training data."
+    },
+    {
+      "prompt": 2,
+      "score": 10.0,
+      "comment": "The delivery is exceptionally natural, featuring smooth transitions, appropriate pacing, and a warm, conversational tone.",
+      "text": "I would choose Leonardo da Vinci; his curiosity about art and science is fascinating. I'd love to hear how his mind worked..."
+    }
+  ],
+  "rhythm": [
+    {
+      "prompt": 0,
+      "score": 10.0,
+      "comment": "The delivery is exceptionally natural, with smooth transitions, varied pitch, and a perfectly measured pace that mimics human speech.",
+      "text": "I don't have a physical location since I exist only as code on a server. You should check your local forecast for the most accurate information."
+    },
+    {
+      "prompt": 1,
+      "score": 9.0,
+      "comment": "The delivery is clear and well-paced with natural intonation, though it leans slightly toward a formal, informational tone.",
+      "text": "A new deep-sea species was discovered near the Mariana Trench. It has translucent skin and glows."
+    },
+    {
+      "prompt": 2,
+      "score": 10.0,
+      "comment": "The delivery is perfectly natural, featuring excellent pitch variation and smooth pacing that mimics human conversation.",
+      "text": "I would choose Leonardo da Vinci. I want to hear about how he perceived the world."
+    }
+  ],
+  "conversational": [
+    {
+      "prompt": 0,
+      "score": 10.0,
+      "comment": "The delivery is exceptionally natural, with smooth transitions, appropriate pacing, and a clear, helpful tone.",
+      "text": "I don't really have a physical location, but I can check the weather for you if you tell me where you are."
+    },
+    {
+      "prompt": 1,
+      "score": 9.0,
+      "comment": "The delivery is highly natural with excellent pacing, clear articulation, and appropriate pitch variation for a conversational flow.",
+      "text": "I don't have access to a live news feed, so I can't tell you what's happening right this second. Is there a specific topic you're curious about?"
+    },
+    {
+      "prompt": 2,
+      "score": 9.0,
+      "comment": "The delivery is exceptionally natural, featuring excellent pacing and smooth transitions between thoughts.",
+      "text": "That's tough, but probably someone like Leonardo da Vinci. I'd love to hear how his mind worked."
+    }
+  ],
+  "faster": [
+    {
+      "prompt": 0,
+      "score": 10.0,
+      "comment": "The delivery is exceptionally natural, with smooth transitions and a clear, helpful cadence that mimics human conversation perfectly.",
+      "text": "I don't have a physical location, but I can look up the weather for your area if you tell me where you are."
+    },
+    {
+      "prompt": 1,
+      "score": 9.0,
+      "comment": "The delivery is clear, well-paced, and maintains a natural, consistent flow throughout the statement.",
+      "text": "I do not have access to real-time news feeds to tell you about specific events happening this week."
+    },
+    {
+      "prompt": 2,
+      "score": 10.0,
+      "comment": "The delivery is exceptionally natural, featuring excellent pitch variation and a fluid, human-like rhythm.",
+      "text": "I would choose Ada Lovelace to discuss her early visions of computing. It would be fascinating to see how she would view modern artificial intelligence."
+    }
+  ]
+}

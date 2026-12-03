@@ -1,0 +1,2010 @@
+{
+  "wins": {
+    "af_alloy": 9,
+    "af_aoede": 12,
+    "af_bella": 10,
+    "af_heart": 8,
+    "af_jessica": 9,
+    "af_kore": 12,
+    "af_nicole": 3,
+    "af_nova": 12,
+    "af_river": 9,
+    "af_sarah": 9,
+    "af_sky": 14,
+    "am_adam": 10,
+    "am_echo": 9,
+    "am_eric": 9,
+    "am_fenrir": 7,
+    "am_liam": 7,
+    "am_michael": 10,
+    "am_onyx": 12,
+    "am_puck": 8,
+    "am_santa": 11
+  },
+  "ties": {
+    "af_alloy": 0,
+    "af_aoede": 0,
+    "af_bella": 0,
+    "af_heart": 0,
+    "af_jessica": 0,
+    "af_kore": 0,
+    "af_nicole": 0,
+    "af_nova": 0,
+    "af_river": 0,
+    "af_sarah": 0,
+    "af_sky": 0,
+    "am_adam": 0,
+    "am_echo": 0,
+    "am_eric": 0,
+    "am_fenrir": 0,
+    "am_liam": 0,
+    "am_michael": 0,
+    "am_onyx": 0,
+    "am_puck": 0,
+    "am_santa": 0
+  },
+  "matrix": {
+    "af_alloy": {
+      "af_alloy": 0,
+      "af_aoede": 0,
+      "af_bella": 0,
+      "af_heart": 0,
+      "af_jessica": 0,
+      "af_kore": 1,
+      "af_nicole": 1,
+      "af_nova": 1,
+      "af_river": 1,
+      "af_sarah": 0,
+      "af_sky": 1,
+      "am_adam": 0,
+      "am_echo": 1,
+      "am_eric": 0,
+      "am_fenrir": 0,
+      "am_liam": 1,
+      "am_michael": 1,
+      "am_onyx": 0,
+      "am_puck": 1,
+      "am_santa": 0
+    },
+    "af_aoede": {
+      "af_alloy": 1,
+      "af_aoede": 0,
+      "af_bella": 0,
+      "af_heart": 1,
+      "af_jessica": 1,
+      "af_kore": 0,
+      "af_nicole": 1,
+      "af_nova": 1,
+      "af_river": 0,
+      "af_sarah": 0,
+      "af_sky": 0,
+      "am_adam": 1,
+      "am_echo": 1,
+      "am_eric": 0,
+      "am_fenrir": 1,
+      "am_liam": 1,
+      "am_michael": 1,
+      "am_onyx": 0,
+      "am_puck": 1,
+      "am_santa": 1
+    },
+    "af_bella": {
+      "af_alloy": 1,
+      "af_aoede": 1,
+      "af_bella": 0,
+      "af_heart": 1,
+      "af_jessica": 0,
+      "af_kore": 1,
+      "af_nicole": 1,
+      "af_nova": 0,
+      "af_river": 1,
+      "af_sarah": 0,
+      "af_sky": 0,
+      "am_adam": 0,
+      "am_echo": 0,
+      "am_eric": 1,
+      "am_fenrir": 1,
+      "am_liam": 1,
+      "am_michael": 0,
+      "am_onyx": 0,
+      "am_puck": 0,
+      "am_santa": 1
+    },
+    "af_heart": {
+      "af_alloy": 1,
+      "af_aoede": 0,
+      "af_bella": 0,
+      "af_heart": 0,
+      "af_jessica": 0,
+      "af_kore": 1,
+      "af_nicole": 1,
+      "af_nova": 1,
+      "af_river": 0,
+      "af_sarah": 0,
+      "af_sky": 0,
+      "am_adam": 1,
+      "am_echo": 0,
+      "am_eric": 1,
+      "am_fenrir": 1,
+      "am_liam": 1,
+      "am_michael": 0,
+      "am_onyx": 0,
+      "am_puck": 0,
+      "am_santa": 0
+    },
+    "af_jessica": {
+      "af_alloy": 1,
+      "af_aoede": 0,
+      "af_bella": 1,
+      "af_heart": 1,
+      "af_jessica": 0,
+      "af_kore": 0,
+      "af_nicole": 1,
+      "af_nova": 0,
+      "af_river": 0,
+      "af_sarah": 1,
+      "af_sky": 0,
+      "am_adam": 1,
+      "am_echo": 0,
+      "am_eric": 0,
+      "am_fenrir": 0,
+      "am_liam": 1,
+      "am_michael": 0,
+      "am_onyx": 1,
+      "am_puck": 1,
+      "am_santa": 0
+    },
+    "af_kore": {
+      "af_alloy": 0,
+      "af_aoede": 1,
+      "af_bella": 0,
+      "af_heart": 0,
+      "af_jessica": 1,
+      "af_kore": 0,
+      "af_nicole": 1,
+      "af_nova": 1,
+      "af_river": 1,
+      "af_sarah": 1,
+      "af_sky": 0,
+      "am_adam": 0,
+      "am_echo": 1,
+      "am_eric": 1,
+      "am_fenrir": 0,
+      "am_liam": 1,
+      "am_michael": 1,
+      "am_onyx": 0,
+      "am_puck": 1,
+      "am_santa": 1
+    },
+    "af_nicole": {
+      "af_alloy": 0,
+      "af_aoede": 0,
+      "af_bella": 0,
+      "af_heart": 0,
+      "af_jessica": 0,
+      "af_kore": 0,
+      "af_nicole": 0,
+      "af_nova": 0,
+      "af_river": 1,
+      "af_sarah": 0,
+      "af_sky": 0,
+      "am_adam": 0,
+      "am_echo": 1,
+      "am_eric": 0,
+      "am_fenrir": 1,
+      "am_liam": 0,
+      "am_michael": 0,
+      "am_onyx": 0,
+      "am_puck": 0,
+      "am_santa": 0
+    },
+    "af_nova": {
+      "af_alloy": 0,
+      "af_aoede": 0,
+      "af_bella": 1,
+      "af_heart": 0,
+      "af_jessica": 1,
+      "af_kore": 0,
+      "af_nicole": 1,
+      "af_nova": 0,
+      "af_river": 1,
+      "af_sarah": 0,
+      "af_sky": 1,
+      "am_adam": 1,
+      "am_echo": 0,
+      "am_eric": 1,
+      "am_fenrir": 1,
+      "am_liam": 0,
+      "am_michael": 1,
+      "am_onyx": 1,
+      "am_puck": 1,
+      "am_santa": 1
+    },
+    "af_river": {
+      "af_alloy": 0,
+      "af_aoede": 1,
+      "af_bella": 0,
+      "af_heart": 1,
+      "af_jessica": 1,
+      "af_kore": 0,
+      "af_nicole": 0,
+      "af_nova": 0,
+      "af_river": 0,
+      "af_sarah": 0,
+      "af_sky": 0,
+      "am_adam": 1,
+      "am_echo": 1,
+      "am_eric": 1,
+      "am_fenrir": 1,
+      "am_liam": 0,
+      "am_michael": 0,
+      "am_onyx": 1,
+      "am_puck": 1,
+      "am_santa": 0
+    },
+    "af_sarah": {
+      "af_alloy": 1,
+      "af_aoede": 1,
+      "af_bella": 1,
+      "af_heart": 1,
+      "af_jessica": 0,
+      "af_kore": 0,
+      "af_nicole": 1,
+      "af_nova": 1,
+      "af_river": 1,
+      "af_sarah": 0,
+      "af_sky": 0,
+      "am_adam": 0,
+      "am_echo": 1,
+      "am_eric": 0,
+      "am_fenrir": 0,
+      "am_liam": 0,
+      "am_michael": 1,
+      "am_onyx": 0,
+      "am_puck": 0,
+      "am_santa": 0
+    },
+    "af_sky": {
+      "af_alloy": 0,
+      "af_aoede": 1,
+      "af_bella": 1,
+      "af_heart": 1,
+      "af_jessica": 1,
+      "af_kore": 1,
+      "af_nicole": 1,
+      "af_nova": 0,
+      "af_river": 1,
+      "af_sarah": 1,
+      "af_sky": 0,
+      "am_adam": 0,
+      "am_echo": 1,
+      "am_eric": 1,
+      "am_fenrir": 0,
+      "am_liam": 1,
+      "am_michael": 1,
+      "am_onyx": 0,
+      "am_puck": 1,
+      "am_santa": 1
+    },
+    "am_adam": {
+      "af_alloy": 1,
+      "af_aoede": 0,
+      "af_bella": 1,
+      "af_heart": 0,
+      "af_jessica": 0,
+      "af_kore": 1,
+      "af_nicole": 1,
+      "af_nova": 0,
+      "af_river": 0,
+      "af_sarah": 1,
+      "af_sky": 1,
+      "am_adam": 0,
+      "am_echo": 0,
+      "am_eric": 1,
+      "am_fenrir": 0,
+      "am_liam": 1,
+      "am_michael": 0,
+      "am_onyx": 1,
+      "am_puck": 0,
+      "am_santa": 1
+    },
+    "am_echo": {
+      "af_alloy": 0,
+      "af_aoede": 0,
+      "af_bella": 1,
+      "af_heart": 1,
+      "af_jessica": 1,
+      "af_kore": 0,
+      "af_nicole": 0,
+      "af_nova": 1,
+      "af_river": 0,
+      "af_sarah": 0,
+      "af_sky": 0,
+      "am_adam": 1,
+      "am_echo": 0,
+      "am_eric": 1,
+      "am_fenrir": 1,
+      "am_liam": 1,
+      "am_michael": 0,
+      "am_onyx": 0,
+      "am_puck": 1,
+      "am_santa": 0
+    },
+    "am_eric": {
+      "af_alloy": 1,
+      "af_aoede": 1,
+      "af_bella": 0,
+      "af_heart": 0,
+      "af_jessica": 1,
+      "af_kore": 0,
+      "af_nicole": 1,
+      "af_nova": 0,
+      "af_river": 0,
+      "af_sarah": 1,
+      "af_sky": 0,
+      "am_adam": 0,
+      "am_echo": 0,
+      "am_eric": 0,
+      "am_fenrir": 0,
+      "am_liam": 1,
+      "am_michael": 1,
+      "am_onyx": 0,
+      "am_puck": 1,
+      "am_santa": 1
+    },
+    "am_fenrir": {
+      "af_alloy": 1,
+      "af_aoede": 0,
+      "af_bella": 0,
+      "af_heart": 0,
+      "af_jessica": 1,
+      "af_kore": 1,
+      "af_nicole": 0,
+      "af_nova": 0,
+      "af_river": 0,
+      "af_sarah": 1,
+      "af_sky": 1,
+      "am_adam": 1,
+      "am_echo": 0,
+      "am_eric": 1,
+      "am_fenrir": 0,
+      "am_liam": 0,
+      "am_michael": 0,
+      "am_onyx": 0,
+      "am_puck": 0,
+      "am_santa": 0
+    },
+    "am_liam": {
+      "af_alloy": 0,
+      "af_aoede": 0,
+      "af_bella": 0,
+      "af_heart": 0,
+      "af_jessica": 0,
+      "af_kore": 0,
+      "af_nicole": 1,
+      "af_nova": 1,
+      "af_river": 1,
+      "af_sarah": 1,
+      "af_sky": 0,
+      "am_adam": 0,
+      "am_echo": 0,
+      "am_eric": 0,
+      "am_fenrir": 1,
+      "am_liam": 0,
+      "am_michael": 1,
+      "am_onyx": 0,
+      "am_puck": 1,
+      "am_santa": 0
+    },
+    "am_michael": {
+      "af_alloy": 0,
+      "af_aoede": 0,
+      "af_bella": 1,
+      "af_heart": 1,
+      "af_jessica": 1,
+      "af_kore": 0,
+      "af_nicole": 1,
+      "af_nova": 0,
+      "af_river": 1,
+      "af_sarah": 0,
+      "af_sky": 0,
+      "am_adam": 1,
+      "am_echo": 1,
+      "am_eric": 0,
+      "am_fenrir": 1,
+      "am_liam": 0,
+      "am_michael": 0,
+      "am_onyx": 1,
+      "am_puck": 0,
+      "am_santa": 1
+    },
+    "am_onyx": {
+      "af_alloy": 1,
+      "af_aoede": 1,
+      "af_bella": 1,
+      "af_heart": 1,
+      "af_jessica": 0,
+      "af_kore": 1,
+      "af_nicole": 1,
+      "af_nova": 0,
+      "af_river": 0,
+      "af_sarah": 1,
+      "af_sky": 1,
+      "am_adam": 0,
+      "am_echo": 1,
+      "am_eric": 1,
+      "am_fenrir": 1,
+      "am_liam": 1,
+      "am_michael": 0,
+      "am_onyx": 0,
+      "am_puck": 0,
+      "am_santa": 0
+    },
+    "am_puck": {
+      "af_alloy": 0,
+      "af_aoede": 0,
+      "af_bella": 1,
+      "af_heart": 1,
+      "af_jessica": 0,
+      "af_kore": 0,
+      "af_nicole": 1,
+      "af_nova": 0,
+      "af_river": 0,
+      "af_sarah": 1,
+      "af_sky": 0,
+      "am_adam": 1,
+      "am_echo": 0,
+      "am_eric": 0,
+      "am_fenrir": 1,
+      "am_liam": 0,
+      "am_michael": 1,
+      "am_onyx": 1,
+      "am_puck": 0,
+      "am_santa": 0
+    },
+    "am_santa": {
+      "af_alloy": 1,
+      "af_aoede": 0,
+      "af_bella": 0,
+      "af_heart": 1,
+      "af_jessica": 1,
+      "af_kore": 0,
+      "af_nicole": 1,
+      "af_nova": 0,
+      "af_river": 1,
+      "af_sarah": 1,
+      "af_sky": 0,
+      "am_adam": 0,
+      "am_echo": 1,
+      "am_eric": 0,
+      "am_fenrir": 1,
+      "am_liam": 1,
+      "am_michael": 0,
+      "am_onyx": 1,
+      "am_puck": 1,
+      "am_santa": 0
+    }
+  },
+  "details": [
+    {
+      "pair": [
+        "af_alloy",
+        "af_aoede"
+      ],
+      "winner": "af_aoede",
+      "reason": "Voice A has a much more natural, warm, and human-like prosody, whereas Voice B sounds noticeably flat and robotic."
+    },
+    {
+      "pair": [
+        "af_alloy",
+        "af_bella"
+      ],
+      "winner": "af_bella",
+      "reason": "Voice B sounds significantly more natural and warmer, whereas Voice A has a flat, robotic delivery."
+    },
+    {
+      "pair": [
+        "af_alloy",
+        "af_heart"
+      ],
+      "winner": "af_heart",
+      "reason": "Voice B sounds more natural and warm, whereas Voice A has a slight robotic flatness."
+    },
+    {
+      "pair": [
+        "af_alloy",
+        "af_jessica"
+      ],
+      "winner": "af_jessica",
+      "reason": "Voice B has a warmer, more expressive, and naturally flowing cadence compared to the slightly more clinical tone of Voice A."
+    },
+    {
+      "pair": [
+        "af_alloy",
+        "af_kore"
+      ],
+      "winner": "af_alloy",
+      "reason": "Voice B sounds much more natural and warm with better intonation, whereas Voice A sounds flat and robotic."
+    },
+    {
+      "pair": [
+        "af_alloy",
+        "af_nicole"
+      ],
+      "winner": "af_alloy",
+      "reason": "Voice B has a much more natural flow and prosody, while Voice A sounds very choppy and robotic."
+    },
+    {
+      "pair": [
+        "af_alloy",
+        "af_nova"
+      ],
+      "winner": "af_alloy",
+      "reason": "Voice B sounds much more natural and friendly, with a warm, expressive tone suitable for a voice assistant."
+    },
+    {
+      "pair": [
+        "af_alloy",
+        "af_river"
+      ],
+      "winner": "af_alloy",
+      "reason": "Voice A sounds much more natural and expressive, whereas Voice B has a noticeable robotic cadence and flat tone."
+    },
+    {
+      "pair": [
+        "af_alloy",
+        "af_sarah"
+      ],
+      "winner": "af_sarah",
+      "reason": "Voice B has a warmer, more pleasant tone and better flow for a friendly assistant."
+    },
+    {
+      "pair": [
+        "af_alloy",
+        "af_sky"
+      ],
+      "winner": "af_alloy",
+      "reason": "Voice A has a more natural, fluid cadence and a warmer tone suitable for an assistant, whereas Voice B sounds slightly flatter."
+    },
+    {
+      "pair": [
+        "af_alloy",
+        "am_adam"
+      ],
+      "winner": "am_adam",
+      "reason": "Voice B has a warmer, more expressive tone and a more natural cadence for a friendly assistant."
+    },
+    {
+      "pair": [
+        "af_alloy",
+        "am_echo"
+      ],
+      "winner": "af_alloy",
+      "reason": "Voice B sounds warmer and more natural, while Voice A has a slight robotic flatline."
+    },
+    {
+      "pair": [
+        "af_alloy",
+        "am_eric"
+      ],
+      "winner": "am_eric",
+      "reason": "Voice B sounds more natural and has a warmer, more expressive tone suitable for a friendly assistant."
+    },
+    {
+      "pair": [
+        "af_alloy",
+        "am_fenrir"
+      ],
+      "winner": "am_fenrir",
+      "reason": "Voice B has a warmer, more natural inflection and less robotic cadence than Voice A."
+    },
+    {
+      "pair": [
+        "af_alloy",
+        "am_liam"
+      ],
+      "winner": "af_alloy",
+      "reason": "Voice B has a much more pleasant and natural tone suitable for an assistant, while Voice A sounds flatter and more robotic."
+    },
+    {
+      "pair": [
+        "af_alloy",
+        "am_michael"
+      ],
+      "winner": "af_alloy",
+      "reason": "Voice B sounds more natural and has a warmer, more friendly tone suitable for a voice assistant."
+    },
+    {
+      "pair": [
+        "af_alloy",
+        "am_onyx"
+      ],
+      "winner": "am_onyx",
+      "reason": "Voice B has a much warmer, more natural flow and better prosody than the slightly flat and robotic tone of Voice A."
+    },
+    {
+      "pair": [
+        "af_alloy",
+        "am_puck"
+      ],
+      "winner": "af_alloy",
+      "reason": "Voice B has a warmer, more natural flow and less of the sharp, metallic edge heard in Voice A."
+    },
+    {
+      "pair": [
+        "af_alloy",
+        "am_santa"
+      ],
+      "winner": "am_santa",
+      "reason": "Voice A has a much warmer and more natural prosody, whereas Voice B sounds flatter and more robotic."
+    },
+    {
+      "pair": [
+        "af_aoede",
+        "af_bella"
+      ],
+      "winner": "af_bella",
+      "reason": "Voice B has a more natural, warm, and less robotic cadence compared to the slightly flatter tone of Voice A."
+    },
+    {
+      "pair": [
+        "af_aoede",
+        "af_heart"
+      ],
+      "winner": "af_aoede",
+      "reason": "Voice B has a much warmer, more natural flow and better intonation suited for a friendly assistant."
+    },
+    {
+      "pair": [
+        "af_aoede",
+        "af_jessica"
+      ],
+      "winner": "af_aoede",
+      "reason": "Voice B has a much more natural and warm inflection compared to the flatter, more robotic tone of Voice A."
+    },
+    {
+      "pair": [
+        "af_aoede",
+        "af_kore"
+      ],
+      "winner": "af_kore",
+      "reason": "Voice B has a smoother, more natural cadence and a warmer, more inviting tone suitable for a friendly assistant."
+    },
+    {
+      "pair": [
+        "af_aoede",
+        "af_nicole"
+      ],
+      "winner": "af_aoede",
+      "reason": "Voice A has a much more natural, fluid flow and a warmer tone compared to the robotic and choppy delivery of Voice B."
+    },
+    {
+      "pair": [
+        "af_aoede",
+        "af_nova"
+      ],
+      "winner": "af_aoede",
+      "reason": "Voice B has a much more natural, warm, and pleasant flow suitable for a friendly assistant, while Voice A sounds flatter and more robotic."
+    },
+    {
+      "pair": [
+        "af_aoede",
+        "af_river"
+      ],
+      "winner": "af_river",
+      "reason": "Voice B has a much smoother flow and a more natural, pleasant cadence compared to the slightly robotic and choppy delivery of Voice A."
+    },
+    {
+      "pair": [
+        "af_aoede",
+        "af_sarah"
+      ],
+      "winner": "af_sarah",
+      "reason": "Voice B sounds much more natural and has a warmer, more friendly tone suitable for a voice assistant."
+    },
+    {
+      "pair": [
+        "af_aoede",
+        "af_sky"
+      ],
+      "winner": "af_sky",
+      "reason": "Voice B has a warmer, more natural, and less robotic tone compared to Voice A."
+    },
+    {
+      "pair": [
+        "af_aoede",
+        "am_adam"
+      ],
+      "winner": "af_aoede",
+      "reason": "Voice B sounds more natural and has a warmer, more friendly tone suitable for a voice assistant."
+    },
+    {
+      "pair": [
+        "af_aoede",
+        "am_echo"
+      ],
+      "winner": "af_aoede",
+      "reason": "Voice B sounds more natural and has a smoother, warmer tone suitable for a friendly assistant."
+    },
+    {
+      "pair": [
+        "af_aoede",
+        "am_eric"
+      ],
+      "winner": "am_eric",
+      "reason": "Voice A has a warmer, more natural tone that feels better suited for a friendly assistant compared to the slightly flatter delivery of Voice B."
+    },
+    {
+      "pair": [
+        "af_aoede",
+        "am_fenrir"
+      ],
+      "winner": "af_aoede",
+      "reason": "Voice B has a smoother, more natural flow and a warmer tone suitable for a friendly assistant compared to the slightly more mechanical quality of Voice A."
+    },
+    {
+      "pair": [
+        "af_aoede",
+        "am_liam"
+      ],
+      "winner": "af_aoede",
+      "reason": "Voice B has a smoother, more natural flow and a warmer tone compared to the slightly flatter delivery of Voice A."
+    },
+    {
+      "pair": [
+        "af_aoede",
+        "am_michael"
+      ],
+      "winner": "af_aoede",
+      "reason": "Voice B has a more natural, warm, and smooth intonation compared to the slightly flat and robotic delivery of Voice A."
+    },
+    {
+      "pair": [
+        "af_aoede",
+        "am_onyx"
+      ],
+      "winner": "am_onyx",
+      "reason": "Voice B sounds significantly more natural and pleasant with a warm, human-like cadence, whereas Voice A has a flatter, more robotic tone."
+    },
+    {
+      "pair": [
+        "af_aoede",
+        "am_puck"
+      ],
+      "winner": "af_aoede",
+      "reason": "Voice B has a more natural, smooth, and friendly cadence, whereas Voice A sounds slightly more monotone and robotic."
+    },
+    {
+      "pair": [
+        "af_aoede",
+        "am_santa"
+      ],
+      "winner": "af_aoede",
+      "reason": "Voice B sounds more natural and has a warmer, more expressive tone suitable for a friendly assistant."
+    },
+    {
+      "pair": [
+        "af_bella",
+        "af_heart"
+      ],
+      "winner": "af_bella",
+      "reason": "Voice B has a warmer, more human-like cadence and natural prosody, whereas Voice A sounds slightly more flat and synthetic."
+    },
+    {
+      "pair": [
+        "af_bella",
+        "af_jessica"
+      ],
+      "winner": "af_jessica",
+      "reason": "Voice A has a warmer, more natural flow and better prosody, whereas Voice B sounds somewhat flat and robotic."
+    },
+    {
+      "pair": [
+        "af_bella",
+        "af_kore"
+      ],
+      "winner": "af_bella",
+      "reason": "Voice B sounds more natural and expressive with a warmer tone suitable for a friendly assistant."
+    },
+    {
+      "pair": [
+        "af_bella",
+        "af_nicole"
+      ],
+      "winner": "af_bella",
+      "reason": "Voice B has a much more natural prosody and a warmer, more expressive tone suitable for a friendly assistant."
+    },
+    {
+      "pair": [
+        "af_bella",
+        "af_nova"
+      ],
+      "winner": "af_nova",
+      "reason": "Voice B has a more natural, fluid flow and a warmer, more inviting tone suitable for a friendly assistant."
+    },
+    {
+      "pair": [
+        "af_bella",
+        "af_river"
+      ],
+      "winner": "af_bella",
+      "reason": "Voice A has a more natural flow and warmer tone compared to the slightly flatter, more mechanical delivery of Voice B."
+    },
+    {
+      "pair": [
+        "af_bella",
+        "af_sarah"
+      ],
+      "winner": "af_sarah",
+      "reason": "Voice B has a smoother, more natural flow and a warmer tone suitable for a friendly assistant."
+    },
+    {
+      "pair": [
+        "af_bella",
+        "af_sky"
+      ],
+      "winner": "af_sky",
+      "reason": "Voice B has a much warmer and more natural cadence, making it more suitable for a friendly assistant."
+    },
+    {
+      "pair": [
+        "af_bella",
+        "am_adam"
+      ],
+      "winner": "am_adam",
+      "reason": "Voice B sounds more natural and expressive, whereas Voice A feels slightly more robotic and monotonous."
+    },
+    {
+      "pair": [
+        "af_bella",
+        "am_echo"
+      ],
+      "winner": "am_echo",
+      "reason": "Voice B has a much warmer and more natural cadence, while Voice A sounds flat and robotic."
+    },
+    {
+      "pair": [
+        "af_bella",
+        "am_eric"
+      ],
+      "winner": "af_bella",
+      "reason": "Voice A has a much more natural, expressive, and warmer tone suitable for a friendly assistant, whereas Voice B sounds significantly more robotic and flat."
+    },
+    {
+      "pair": [
+        "af_bella",
+        "am_fenrir"
+      ],
+      "winner": "af_bella",
+      "reason": "Voice B has a much more natural, fluid, and warm tone compared to the slightly more mechanical delivery of Voice A."
+    },
+    {
+      "pair": [
+        "af_bella",
+        "am_liam"
+      ],
+      "winner": "af_bella",
+      "reason": "Voice A has a smoother, more natural flow and warmer tone, whereas Voice B sounds slightly more mechanical."
+    },
+    {
+      "pair": [
+        "af_bella",
+        "am_michael"
+      ],
+      "winner": "am_michael",
+      "reason": "Voice B has a much warmer, smoother tone and more natural intonation compared to Voice A's slightly flatter and more mechanical delivery."
+    },
+    {
+      "pair": [
+        "af_bella",
+        "am_onyx"
+      ],
+      "winner": "am_onyx",
+      "reason": "Voice B sounds much more natural and warm, whereas Voice A has a slightly metallic and robotic quality."
+    },
+    {
+      "pair": [
+        "af_bella",
+        "am_puck"
+      ],
+      "winner": "am_puck",
+      "reason": "Voice B sounds more natural and less robotic, with a smoother flow and better warmth for a friendly assistant."
+    },
+    {
+      "pair": [
+        "af_bella",
+        "am_santa"
+      ],
+      "winner": "af_bella",
+      "reason": "Voice B sounds more natural and has a warmer, more expressive tone suitable for a friendly assistant."
+    },
+    {
+      "pair": [
+        "af_heart",
+        "af_jessica"
+      ],
+      "winner": "af_jessica",
+      "reason": "Voice A has a much more natural, warm, and human-like flow, whereas Voice B sounds distinctly robotic and flat."
+    },
+    {
+      "pair": [
+        "af_heart",
+        "af_kore"
+      ],
+      "winner": "af_heart",
+      "reason": "Voice B has a much smoother, more natural flow and a warmer tone suitable for an assistant."
+    },
+    {
+      "pair": [
+        "af_heart",
+        "af_nicole"
+      ],
+      "winner": "af_heart",
+      "reason": "Voice A has a much more natural flow and warm, helpful tone suitable for an assistant, while Voice B sounds disjointed and overly emphatic."
+    },
+    {
+      "pair": [
+        "af_heart",
+        "af_nova"
+      ],
+      "winner": "af_heart",
+      "reason": "Voice B has a much warmer, smoother tone and more natural prosody, making it feel significantly less robotic than Voice A."
+    },
+    {
+      "pair": [
+        "af_heart",
+        "af_river"
+      ],
+      "winner": "af_river",
+      "reason": "Voice B has a more natural, smooth flow and a warmer tone suitable for a friendly assistant."
+    },
+    {
+      "pair": [
+        "af_heart",
+        "af_sarah"
+      ],
+      "winner": "af_sarah",
+      "reason": "Voice B has a warmer, more natural inflection and a pleasant, expressive flow suitable for a friendly assistant."
+    },
+    {
+      "pair": [
+        "af_heart",
+        "af_sky"
+      ],
+      "winner": "af_sky",
+      "reason": "Voice A has a much more natural prosody and pleasant tone compared to the somewhat flatter and more robotic delivery of Voice B."
+    },
+    {
+      "pair": [
+        "af_heart",
+        "am_adam"
+      ],
+      "winner": "af_heart",
+      "reason": "Voice B has a much smoother, more natural flow and a warmer tone suitable for an assistant, whereas Voice A sounds slightly more artificial and flat."
+    },
+    {
+      "pair": [
+        "af_heart",
+        "am_echo"
+      ],
+      "winner": "am_echo",
+      "reason": "Voice A has a smoother, more natural flow and warmer tone compared to Voice B, which sounds slightly more mechanical."
+    },
+    {
+      "pair": [
+        "af_heart",
+        "am_eric"
+      ],
+      "winner": "af_heart",
+      "reason": "Voice B has a smoother, more natural flow and warmer tone compared to the slightly flatter delivery of Voice A."
+    },
+    {
+      "pair": [
+        "af_heart",
+        "am_fenrir"
+      ],
+      "winner": "af_heart",
+      "reason": "Voice B has a warmer, more natural inflection and a pleasant flow compared to the slightly flatter delivery of Voice A."
+    },
+    {
+      "pair": [
+        "af_heart",
+        "am_liam"
+      ],
+      "winner": "af_heart",
+      "reason": "Voice B has a much warmer, more expressive, and natural tone compared to the flatter, more robotic delivery of Voice A."
+    },
+    {
+      "pair": [
+        "af_heart",
+        "am_michael"
+      ],
+      "winner": "am_michael",
+      "reason": "Voice B has a much warmer, more natural, and pleasant tone suitable for a friendly assistant."
+    },
+    {
+      "pair": [
+        "af_heart",
+        "am_onyx"
+      ],
+      "winner": "am_onyx",
+      "reason": "Voice B sounds more natural and expressive with a smoother delivery compared to the slightly more monotone quality of Voice A."
+    },
+    {
+      "pair": [
+        "af_heart",
+        "am_puck"
+      ],
+      "winner": "am_puck",
+      "reason": "Voice B has a smoother, more natural flow and a warmer, friendlier tone compared to Voice A."
+    },
+    {
+      "pair": [
+        "af_heart",
+        "am_santa"
+      ],
+      "winner": "am_santa",
+      "reason": "Voice B has a much smoother, more natural prosody and a warmer tone suitable for a friendly assistant."
+    },
+    {
+      "pair": [
+        "af_jessica",
+        "af_kore"
+      ],
+      "winner": "af_kore",
+      "reason": "Voice B has a more natural cadence and a warmer, more expressive tone suitable for a friendly assistant."
+    },
+    {
+      "pair": [
+        "af_jessica",
+        "af_nicole"
+      ],
+      "winner": "af_jessica",
+      "reason": "Voice B has a more natural flow and a warmer, more pleasant tone suitable for a friendly assistant."
+    },
+    {
+      "pair": [
+        "af_jessica",
+        "af_nova"
+      ],
+      "winner": "af_nova",
+      "reason": "Voice A has a much warmer, more natural, and expressive tone suitable for a friendly assistant, whereas Voice B sounds flat and somewhat robotic."
+    },
+    {
+      "pair": [
+        "af_jessica",
+        "af_river"
+      ],
+      "winner": "af_river",
+      "reason": "Voice B has a more natural, warmer, and pleasant tone, whereas Voice A sounds slightly more flat and artificial."
+    },
+    {
+      "pair": [
+        "af_jessica",
+        "af_sarah"
+      ],
+      "winner": "af_jessica",
+      "reason": "Voice B has a warmer, more fluid cadence and a more natural prosody suitable for a friendly assistant."
+    },
+    {
+      "pair": [
+        "af_jessica",
+        "af_sky"
+      ],
+      "winner": "af_sky",
+      "reason": "Voice B sounds more natural and has a warmer, more expressive tone suitable for a friendly assistant."
+    },
+    {
+      "pair": [
+        "af_jessica",
+        "am_adam"
+      ],
+      "winner": "af_jessica",
+      "reason": "Voice B has a much smoother, more natural flow with a warmer, more inviting tone suitable for an assistant."
+    },
+    {
+      "pair": [
+        "af_jessica",
+        "am_echo"
+      ],
+      "winner": "am_echo",
+      "reason": "Voice B sounds much more natural and expressive with better intonation, whereas Voice A sounds flat and robotic."
+    },
+    {
+      "pair": [
+        "af_jessica",
+        "am_eric"
+      ],
+      "winner": "am_eric",
+      "reason": "Voice B has a much warmer, more natural, and pleasant tone suitable for a friendly assistant, whereas Voice A sounds flatter and more robotic."
+    },
+    {
+      "pair": [
+        "af_jessica",
+        "am_fenrir"
+      ],
+      "winner": "am_fenrir",
+      "reason": "Voice B has a smoother, more natural flow with better intonation for a friendly assistant."
+    },
+    {
+      "pair": [
+        "af_jessica",
+        "am_liam"
+      ],
+      "winner": "af_jessica",
+      "reason": "Voice B has a warmer, more natural cadence and a more expressive, friendly tone suitable for a personal assistant."
+    },
+    {
+      "pair": [
+        "af_jessica",
+        "am_michael"
+      ],
+      "winner": "am_michael",
+      "reason": "Voice B has a more natural, fluid flow and a warmer tone suitable for a friendly assistant."
+    },
+    {
+      "pair": [
+        "af_jessica",
+        "am_onyx"
+      ],
+      "winner": "af_jessica",
+      "reason": "Voice B has a much more natural, fluid cadence and a warmer, more expressive tone suitable for a friendly assistant."
+    },
+    {
+      "pair": [
+        "af_jessica",
+        "am_puck"
+      ],
+      "winner": "af_jessica",
+      "reason": "Voice B sounds much more natural and warm with a pleasant, conversational flow."
+    },
+    {
+      "pair": [
+        "af_jessica",
+        "am_santa"
+      ],
+      "winner": "am_santa",
+      "reason": "Voice B has a more natural flow and a warmer, more welcoming tone suitable for a friendly assistant."
+    },
+    {
+      "pair": [
+        "af_kore",
+        "af_nicole"
+      ],
+      "winner": "af_kore",
+      "reason": "Voice A has a more fluid, natural cadence, whereas Voice B sounds overly punctuated and slightly robotic."
+    },
+    {
+      "pair": [
+        "af_kore",
+        "af_nova"
+      ],
+      "winner": "af_kore",
+      "reason": "Voice B has a more natural, warm, and pleasant prosody that suits a friendly assistant better than the flatter delivery of Voice A."
+    },
+    {
+      "pair": [
+        "af_kore",
+        "af_river"
+      ],
+      "winner": "af_kore",
+      "reason": "Voice B has a more natural, warm, and expressive tone suitable for a friendly assistant, whereas Voice A sounds flatter and more mechanical."
+    },
+    {
+      "pair": [
+        "af_kore",
+        "af_sarah"
+      ],
+      "winner": "af_kore",
+      "reason": "Voice A has a more consistent and natural flow, while Voice B exhibits noticeable pauses and a slightly flatter tone."
+    },
+    {
+      "pair": [
+        "af_kore",
+        "af_sky"
+      ],
+      "winner": "af_sky",
+      "reason": "Voice B sounds more natural and less robotic, with better cadence and flow for a friendly assistant."
+    },
+    {
+      "pair": [
+        "af_kore",
+        "am_adam"
+      ],
+      "winner": "am_adam",
+      "reason": "Voice B sounds more natural and has a warmer, more helpful tone suitable for a friendly assistant."
+    },
+    {
+      "pair": [
+        "af_kore",
+        "am_echo"
+      ],
+      "winner": "af_kore",
+      "reason": "Voice B has a much smoother, more natural flow and a warmer tone compared to the slightly more robotic and stilted delivery of Voice A."
+    },
+    {
+      "pair": [
+        "af_kore",
+        "am_eric"
+      ],
+      "winner": "af_kore",
+      "reason": "Voice B has a warmer, more natural tone and better flow, making it more suitable for a friendly assistant."
+    },
+    {
+      "pair": [
+        "af_kore",
+        "am_fenrir"
+      ],
+      "winner": "am_fenrir",
+      "reason": "Voice B has a warmer, more natural cadence and a pleasant tone suitable for a friendly assistant, whereas Voice A sounds slightly more flat."
+    },
+    {
+      "pair": [
+        "af_kore",
+        "am_liam"
+      ],
+      "winner": "af_kore",
+      "reason": "Voice A has a much more natural, smooth, and warm tone, whereas Voice B sounds slightly more artificial and monotone."
+    },
+    {
+      "pair": [
+        "af_kore",
+        "am_michael"
+      ],
+      "winner": "af_kore",
+      "reason": "Voice A has a much smoother and more natural flow, whereas Voice B has noticeable pauses and a slightly robotic cadence."
+    },
+    {
+      "pair": [
+        "af_kore",
+        "am_onyx"
+      ],
+      "winner": "am_onyx",
+      "reason": "Voice A has a much more natural and warm cadence suitable for a friendly assistant, whereas Voice B sounds overly synthesized."
+    },
+    {
+      "pair": [
+        "af_kore",
+        "am_puck"
+      ],
+      "winner": "af_kore",
+      "reason": "Voice B has a much more natural, warm, and pleasant cadence suitable for a friendly assistant compared to the slightly flatter delivery of Voice A."
+    },
+    {
+      "pair": [
+        "af_kore",
+        "am_santa"
+      ],
+      "winner": "af_kore",
+      "reason": "Voice B has a smoother, more natural flow and a warmer tone compared to the slightly flatter delivery of Voice A."
+    },
+    {
+      "pair": [
+        "af_nicole",
+        "af_nova"
+      ],
+      "winner": "af_nova",
+      "reason": "Voice A has a much more fluid, natural flow and a friendlier tone compared to the choppy, overly punctuated delivery of Voice B."
+    },
+    {
+      "pair": [
+        "af_nicole",
+        "af_river"
+      ],
+      "winner": "af_nicole",
+      "reason": "Voice A has much more natural intonation and pacing, making it far more suitable for a friendly assistant."
+    },
+    {
+      "pair": [
+        "af_nicole",
+        "af_sarah"
+      ],
+      "winner": "af_sarah",
+      "reason": "Voice A has a smoother, more continuous flow and natural pacing, whereas Voice B sounds choppy and robotic with excessive pauses."
+    },
+    {
+      "pair": [
+        "af_nicole",
+        "af_sky"
+      ],
+      "winner": "af_sky",
+      "reason": "Voice A sounds significantly more natural and fluid with better prosody, whereas Voice B has very choppy and artificial phrasing."
+    },
+    {
+      "pair": [
+        "af_nicole",
+        "am_adam"
+      ],
+      "winner": "am_adam",
+      "reason": "Voice A has a much smoother, more natural flow, whereas Voice B sounds choppy with excessive and unnatural pauses between phrases."
+    },
+    {
+      "pair": [
+        "af_nicole",
+        "am_echo"
+      ],
+      "winner": "af_nicole",
+      "reason": "Voice A has a much more natural, warm, and expressive flow compared to the slightly flatter and more mechanical delivery of Voice B."
+    },
+    {
+      "pair": [
+        "af_nicole",
+        "am_eric"
+      ],
+      "winner": "am_eric",
+      "reason": "Voice A has a much more natural, fluid flow and warm tone, whereas Voice B sounds choppy and robotic due to excessive pausing."
+    },
+    {
+      "pair": [
+        "af_nicole",
+        "am_fenrir"
+      ],
+      "winner": "af_nicole",
+      "reason": "Voice A has a much more natural, friendly, and warm cadence compared to the flatter and more robotic delivery of Voice B."
+    },
+    {
+      "pair": [
+        "af_nicole",
+        "am_liam"
+      ],
+      "winner": "am_liam",
+      "reason": "Voice B has a warmer, more natural flow and better prosody for a friendly assistant, whereas Voice A sounds slightly flatter."
+    },
+    {
+      "pair": [
+        "af_nicole",
+        "am_michael"
+      ],
+      "winner": "am_michael",
+      "reason": "Voice B has a more fluid, natural flow and a warmer, less staccato delivery than Voice A."
+    },
+    {
+      "pair": [
+        "af_nicole",
+        "am_onyx"
+      ],
+      "winner": "am_onyx",
+      "reason": "Voice A has a more natural flow and consistent pacing, whereas Voice B feels overly segmented with unnatural pauses."
+    },
+    {
+      "pair": [
+        "af_nicole",
+        "am_puck"
+      ],
+      "winner": "am_puck",
+      "reason": "Voice A flows more naturally with a smoother, warmer cadence, whereas Voice B sounds slightly segmented and less expressive."
+    },
+    {
+      "pair": [
+        "af_nicole",
+        "am_santa"
+      ],
+      "winner": "am_santa",
+      "reason": "Voice B has a much more natural, fluid flow and a warmer, friendly tone compared to the flatter, more robotic delivery of Voice A."
+    },
+    {
+      "pair": [
+        "af_nova",
+        "af_river"
+      ],
+      "winner": "af_nova",
+      "reason": "Voice B has a warmer, more natural intonation and smoother delivery compared to the slightly more mechanical tone of Voice A."
+    },
+    {
+      "pair": [
+        "af_nova",
+        "af_sarah"
+      ],
+      "winner": "af_sarah",
+      "reason": "Voice B has a warmer, more natural flow and less of a flat, mechanical tone compared to Voice A."
+    },
+    {
+      "pair": [
+        "af_nova",
+        "af_sky"
+      ],
+      "winner": "af_nova",
+      "reason": "Voice B has a smoother, more natural flow and a warmer tone suitable for an assistant."
+    },
+    {
+      "pair": [
+        "af_nova",
+        "am_adam"
+      ],
+      "winner": "af_nova",
+      "reason": "Voice B sounds significantly more natural and friendly, while Voice A has a more monotonous and slightly robotic cadence."
+    },
+    {
+      "pair": [
+        "af_nova",
+        "am_echo"
+      ],
+      "winner": "am_echo",
+      "reason": "Voice B has a smoother, more natural flow and a warmer tone suitable for a friendly assistant."
+    },
+    {
+      "pair": [
+        "af_nova",
+        "am_eric"
+      ],
+      "winner": "af_nova",
+      "reason": "Voice B has a much more natural, warm, and friendly tone suitable for an assistant, while Voice A sounds overly synthesized and robotic."
+    },
+    {
+      "pair": [
+        "af_nova",
+        "am_fenrir"
+      ],
+      "winner": "af_nova",
+      "reason": "Voice B has a much more natural, fluid cadence and warmer tone suitable for an assistant, whereas Voice A sounds flatter and more mechanical."
+    },
+    {
+      "pair": [
+        "af_nova",
+        "am_liam"
+      ],
+      "winner": "am_liam",
+      "reason": "Voice B has a smoother, more natural flow and a warmer tone suitable for a friendly assistant."
+    },
+    {
+      "pair": [
+        "af_nova",
+        "am_michael"
+      ],
+      "winner": "af_nova",
+      "reason": "Voice B has a much warmer and more natural flow, making it better suited for a friendly assistant."
+    },
+    {
+      "pair": [
+        "af_nova",
+        "am_onyx"
+      ],
+      "winner": "af_nova",
+      "reason": "Voice B has a much warmer and more natural tone, whereas Voice A sounds flat and slightly robotic."
+    },
+    {
+      "pair": [
+        "af_nova",
+        "am_puck"
+      ],
+      "winner": "af_nova",
+      "reason": "Voice B has a much warmer, more natural, and engaging tone suitable for a friendly assistant compared to the flatter delivery of Voice A."
+    },
+    {
+      "pair": [
+        "af_nova",
+        "am_santa"
+      ],
+      "winner": "af_nova",
+      "reason": "Voice B has a much warmer and more natural conversational flow compared to the flatter, more mechanical tone of Voice A."
+    },
+    {
+      "pair": [
+        "af_river",
+        "af_sarah"
+      ],
+      "winner": "af_sarah",
+      "reason": "Voice B has a much smoother, more natural flow and warmer tone, whereas Voice A sounds slightly flat and synthesized."
+    },
+    {
+      "pair": [
+        "af_river",
+        "af_sky"
+      ],
+      "winner": "af_sky",
+      "reason": "Voice B has a much warmer, smoother, and more natural cadence suitable for a friendly assistant, whereas Voice A sounds slightly more rhythmic and synthetic."
+    },
+    {
+      "pair": [
+        "af_river",
+        "am_adam"
+      ],
+      "winner": "af_river",
+      "reason": "Voice A has a smoother, more natural flow with less perceptible robotic artifacts than Voice B."
+    },
+    {
+      "pair": [
+        "af_river",
+        "am_echo"
+      ],
+      "winner": "af_river",
+      "reason": "Voice B has a more natural and pleasant intonation, sounding less robotic and more helpful than Voice A."
+    },
+    {
+      "pair": [
+        "af_river",
+        "am_eric"
+      ],
+      "winner": "af_river",
+      "reason": "Voice B has a smoother, more natural cadence and a warmer tone suitable for a friendly assistant."
+    },
+    {
+      "pair": [
+        "af_river",
+        "am_fenrir"
+      ],
+      "winner": "af_river",
+      "reason": "Voice B has a much more natural and pleasant intonation, making it feel warmer and less robotic than Voice A."
+    },
+    {
+      "pair": [
+        "af_river",
+        "am_liam"
+      ],
+      "winner": "am_liam",
+      "reason": "Voice B has a more natural, fluid rhythm and a warmer, more helpful tone suitable for an assistant."
+    },
+    {
+      "pair": [
+        "af_river",
+        "am_michael"
+      ],
+      "winner": "am_michael",
+      "reason": "Voice B has a more natural flow and warmer tone compared to the slightly flatter, more synthetic delivery of Voice A."
+    },
+    {
+      "pair": [
+        "af_river",
+        "am_onyx"
+      ],
+      "winner": "af_river",
+      "reason": "Voice B has a much warmer, more expressive, and naturally modulated tone suitable for a friendly assistant."
+    },
+    {
+      "pair": [
+        "af_river",
+        "am_puck"
+      ],
+      "winner": "af_river",
+      "reason": "Voice B has a much more natural, fluid cadence and a warmer tone that is better suited for a friendly assistant."
+    },
+    {
+      "pair": [
+        "af_river",
+        "am_santa"
+      ],
+      "winner": "am_santa",
+      "reason": "Voice B has a smoother, more natural cadence and warmer tone, whereas Voice A sounds slightly more clipped and mechanical."
+    },
+    {
+      "pair": [
+        "af_sarah",
+        "af_sky"
+      ],
+      "winner": "af_sky",
+      "reason": "Voice B has a smoother, warmer, and more natural cadence suited for a friendly assistant."
+    },
+    {
+      "pair": [
+        "af_sarah",
+        "am_adam"
+      ],
+      "winner": "am_adam",
+      "reason": "Voice B has a much warmer, more natural, and less monotonous cadence suitable for a friendly assistant."
+    },
+    {
+      "pair": [
+        "af_sarah",
+        "am_echo"
+      ],
+      "winner": "af_sarah",
+      "reason": "Voice B has a warmer tone and more natural flow, making it better suited for a friendly assistant."
+    },
+    {
+      "pair": [
+        "af_sarah",
+        "am_eric"
+      ],
+      "winner": "am_eric",
+      "reason": "Voice A has a much more natural and warm human-like flow, whereas Voice B sounds noticeably more mechanical and stiff."
+    },
+    {
+      "pair": [
+        "af_sarah",
+        "am_fenrir"
+      ],
+      "winner": "am_fenrir",
+      "reason": "Voice B has a smoother, more pleasant flow and sounds more naturally expressive than Voice A."
+    },
+    {
+      "pair": [
+        "af_sarah",
+        "am_liam"
+      ],
+      "winner": "am_liam",
+      "reason": "Voice B has a warmer, more natural flow and expressive cadence suitable for a friendly assistant."
+    },
+    {
+      "pair": [
+        "af_sarah",
+        "am_michael"
+      ],
+      "winner": "af_sarah",
+      "reason": "Voice B has a much warmer, more human-like tone and better prosody suitable for a friendly assistant, whereas Voice A sounds somewhat flat and robotic."
+    },
+    {
+      "pair": [
+        "af_sarah",
+        "am_onyx"
+      ],
+      "winner": "am_onyx",
+      "reason": "Voice B has a warmer, more natural prosody and less mechanical cadence than Voice A."
+    },
+    {
+      "pair": [
+        "af_sarah",
+        "am_puck"
+      ],
+      "winner": "am_puck",
+      "reason": "Voice A has a warmer, more natural cadence and a friendlier tone suitable for an assistant, whereas Voice B sounds flatter and more artificial."
+    },
+    {
+      "pair": [
+        "af_sarah",
+        "am_santa"
+      ],
+      "winner": "am_santa",
+      "reason": "Voice B has a warmer, more natural cadence that feels better suited for a friendly assistant."
+    },
+    {
+      "pair": [
+        "af_sky",
+        "am_adam"
+      ],
+      "winner": "am_adam",
+      "reason": "Voice B has a much more natural, warm, and pleasant prosody that feels appropriate for a friendly assistant, whereas Voice A sounds flatter and more robotic."
+    },
+    {
+      "pair": [
+        "af_sky",
+        "am_echo"
+      ],
+      "winner": "af_sky",
+      "reason": "Voice B has a much more natural and warm tone, while Voice A sounds flatter and more robotic."
+    },
+    {
+      "pair": [
+        "af_sky",
+        "am_eric"
+      ],
+      "winner": "af_sky",
+      "reason": "Voice B has a more natural, warmer, and less synthesized tone, making it more suitable for a friendly assistant."
+    },
+    {
+      "pair": [
+        "af_sky",
+        "am_fenrir"
+      ],
+      "winner": "am_fenrir",
+      "reason": "Voice B has a much warmer, more natural, and fluid cadence suitable for a friendly assistant."
+    },
+    {
+      "pair": [
+        "af_sky",
+        "am_liam"
+      ],
+      "winner": "af_sky",
+      "reason": "Voice A has a more natural and pleasant prosody, whereas Voice B sounds slightly more flat and robotic."
+    },
+    {
+      "pair": [
+        "af_sky",
+        "am_michael"
+      ],
+      "winner": "af_sky",
+      "reason": "Voice B has a much more natural, warm, and pleasant tone suitable for a friendly assistant, whereas Voice A sounds flatter and more robotic."
+    },
+    {
+      "pair": [
+        "af_sky",
+        "am_onyx"
+      ],
+      "winner": "am_onyx",
+      "reason": "Voice A has a warmer, more natural intonation suitable for a friendly assistant, whereas Voice B sounds flatter and more robotic."
+    },
+    {
+      "pair": [
+        "af_sky",
+        "am_puck"
+      ],
+      "winner": "af_sky",
+      "reason": "Voice A has a warmer, more natural flow and better inflection for a friendly assistant."
+    },
+    {
+      "pair": [
+        "af_sky",
+        "am_santa"
+      ],
+      "winner": "af_sky",
+      "reason": "Voice B sounds more naturally warm and fluid, making it better suited for a friendly assistant."
+    },
+    {
+      "pair": [
+        "am_adam",
+        "am_echo"
+      ],
+      "winner": "am_echo",
+      "reason": "Voice B has a smoother, more natural cadence and warmer tone, whereas Voice A sounds slightly more dry and mechanical."
+    },
+    {
+      "pair": [
+        "am_adam",
+        "am_eric"
+      ],
+      "winner": "am_adam",
+      "reason": "Voice A has a warmer, more natural, and pleasant tone suitable for a friendly assistant, while Voice B sounds slightly flatter and more synthetic."
+    },
+    {
+      "pair": [
+        "am_adam",
+        "am_fenrir"
+      ],
+      "winner": "am_fenrir",
+      "reason": "Voice B has a much smoother, more natural cadence and a warmer tone compared to the somewhat flat and slightly robotic delivery of Voice A."
+    },
+    {
+      "pair": [
+        "am_adam",
+        "am_liam"
+      ],
+      "winner": "am_adam",
+      "reason": "Voice B has a significantly warmer, more natural, and expressive tone suitable for a friendly assistant, whereas Voice A sounds flat and slightly robotic."
+    },
+    {
+      "pair": [
+        "am_adam",
+        "am_michael"
+      ],
+      "winner": "am_michael",
+      "reason": "Voice B has a much smoother, more natural flow and a warmer, more inviting tone suitable for an assistant."
+    },
+    {
+      "pair": [
+        "am_adam",
+        "am_onyx"
+      ],
+      "winner": "am_adam",
+      "reason": "Voice A has a much more natural and pleasant prosody, whereas Voice B sounds flat and overly robotic."
+    },
+    {
+      "pair": [
+        "am_adam",
+        "am_puck"
+      ],
+      "winner": "am_puck",
+      "reason": "Voice B has a smoother, more natural prosody and warmer tone compared to the slightly flatter delivery of Voice A."
+    },
+    {
+      "pair": [
+        "am_adam",
+        "am_santa"
+      ],
+      "winner": "am_adam",
+      "reason": "Voice B has a warmer, more natural flow and better intonation for a friendly assistant compared to the slightly flatter delivery of Voice A."
+    },
+    {
+      "pair": [
+        "am_echo",
+        "am_eric"
+      ],
+      "winner": "am_echo",
+      "reason": "Voice A has a more natural and pleasant flow, whereas Voice B sounds slightly more robotic and less expressive."
+    },
+    {
+      "pair": [
+        "am_echo",
+        "am_fenrir"
+      ],
+      "winner": "am_echo",
+      "reason": "Voice B has a much smoother, more natural cadence and a warmer tone suitable for a friendly assistant, whereas Voice A sounds more flat and slightly robotic."
+    },
+    {
+      "pair": [
+        "am_echo",
+        "am_liam"
+      ],
+      "winner": "am_echo",
+      "reason": "Voice B has a much smoother flow and a warmer, more pleasant tone suitable for an assistant."
+    },
+    {
+      "pair": [
+        "am_echo",
+        "am_michael"
+      ],
+      "winner": "am_michael",
+      "reason": "Voice B has a smoother, more natural cadence and a warmer tone suitable for an assistant, whereas Voice A sounds slightly more strained."
+    },
+    {
+      "pair": [
+        "am_echo",
+        "am_onyx"
+      ],
+      "winner": "am_onyx",
+      "reason": "Voice B has a much smoother flow and more natural prosody, whereas Voice A sounds significantly more robotic and choppy."
+    },
+    {
+      "pair": [
+        "am_echo",
+        "am_puck"
+      ],
+      "winner": "am_echo",
+      "reason": "Voice B has a much warmer, more natural, and expressive tone suitable for a friendly assistant."
+    },
+    {
+      "pair": [
+        "am_echo",
+        "am_santa"
+      ],
+      "winner": "am_santa",
+      "reason": "Voice B has a much more natural, warm, and pleasant cadence suitable for a friendly assistant, whereas Voice A sounds flatter and more robotic."
+    },
+    {
+      "pair": [
+        "am_eric",
+        "am_fenrir"
+      ],
+      "winner": "am_fenrir",
+      "reason": "Voice B has a much smoother, more natural flow and a warmer, more friendly tone suitable for an assistant."
+    },
+    {
+      "pair": [
+        "am_eric",
+        "am_liam"
+      ],
+      "winner": "am_eric",
+      "reason": "Voice B has a much smoother, more natural flow and a warmer, more pleasant tone compared to the slightly more mechanical quality of Voice A."
+    },
+    {
+      "pair": [
+        "am_eric",
+        "am_michael"
+      ],
+      "winner": "am_eric",
+      "reason": "Voice B has a smoother, more natural flow with better prosody and less robotic cadence than Voice A."
+    },
+    {
+      "pair": [
+        "am_eric",
+        "am_onyx"
+      ],
+      "winner": "am_onyx",
+      "reason": "Voice B has a much warmer, more natural prosody and better flow for a friendly assistant."
+    },
+    {
+      "pair": [
+        "am_eric",
+        "am_puck"
+      ],
+      "winner": "am_eric",
+      "reason": "Voice B sounds more natural and less robotic with better intonation for a friendly assistant."
+    },
+    {
+      "pair": [
+        "am_eric",
+        "am_santa"
+      ],
+      "winner": "am_eric",
+      "reason": "Voice B sounds more natural and has a friendlier, more expressive tone compared to the slightly flatter delivery of Voice A."
+    },
+    {
+      "pair": [
+        "am_fenrir",
+        "am_liam"
+      ],
+      "winner": "am_liam",
+      "reason": "Voice B has a much more natural, smooth flow and a warmer tone suitable for a friendly assistant, whereas Voice A sounds slightly more robotic and clipped."
+    },
+    {
+      "pair": [
+        "am_fenrir",
+        "am_michael"
+      ],
+      "winner": "am_michael",
+      "reason": "Voice B has a warmer, more fluid tone and better prosody, making it sound less like a robotic reading and more like a natural assistant."
+    },
+    {
+      "pair": [
+        "am_fenrir",
+        "am_onyx"
+      ],
+      "winner": "am_onyx",
+      "reason": "Voice B sounds much more natural and expressive, whereas Voice A has a very robotic and monotone cadence."
+    },
+    {
+      "pair": [
+        "am_fenrir",
+        "am_puck"
+      ],
+      "winner": "am_puck",
+      "reason": "Voice B has a much more natural and warm cadence, whereas Voice A sounds slightly more monotone and artificial."
+    },
+    {
+      "pair": [
+        "am_fenrir",
+        "am_santa"
+      ],
+      "winner": "am_santa",
+      "reason": "Voice B has a warmer, more natural intonation and a pleasant flow suitable for a friendly assistant."
+    },
+    {
+      "pair": [
+        "am_liam",
+        "am_michael"
+      ],
+      "winner": "am_liam",
+      "reason": "Voice B has a significantly smoother, more natural flow and a warmer, more helpful tone suitable for an assistant."
+    },
+    {
+      "pair": [
+        "am_liam",
+        "am_onyx"
+      ],
+      "winner": "am_onyx",
+      "reason": "Voice A has a more natural, warm, and pleasant flow suitable for a friendly assistant, whereas Voice B sounds slightly more synthetic."
+    },
+    {
+      "pair": [
+        "am_liam",
+        "am_puck"
+      ],
+      "winner": "am_liam",
+      "reason": "Voice B sounds much more natural and warmer, whereas Voice A has a flat, robotic cadence."
+    },
+    {
+      "pair": [
+        "am_liam",
+        "am_santa"
+      ],
+      "winner": "am_santa",
+      "reason": "Voice B sounds much more natural and friendly with better pacing and warmth, whereas Voice A sounds very flat and robotic."
+    },
+    {
+      "pair": [
+        "am_michael",
+        "am_onyx"
+      ],
+      "winner": "am_michael",
+      "reason": "Voice A has a more natural, warm, and expressive tone suitable for a friendly assistant, whereas Voice B sounds slightly flatter and more robotic."
+    },
+    {
+      "pair": [
+        "am_michael",
+        "am_puck"
+      ],
+      "winner": "am_puck",
+      "reason": "Voice B sounds more natural and expressive with better prosody compared to the slightly flatter delivery of Voice A."
+    },
+    {
+      "pair": [
+        "am_michael",
+        "am_santa"
+      ],
+      "winner": "am_michael",
+      "reason": "Voice B has a warmer, more fluid tone and better prosody for a friendly assistant."
+    },
+    {
+      "pair": [
+        "am_onyx",
+        "am_puck"
+      ],
+      "winner": "am_puck",
+      "reason": "Voice B has a much smoother flow and a warmer, more inviting tone suitable for a friendly assistant."
+    },
+    {
+      "pair": [
+        "am_onyx",
+        "am_santa"
+      ],
+      "winner": "am_santa",
+      "reason": "Voice B has a much more natural and warmer tone suitable for an assistant, whereas Voice A sounds flat and overly synthesized."
+    },
+    {
+      "pair": [
+        "am_puck",
+        "am_santa"
+      ],
+      "winner": "am_santa",
+      "reason": "Voice B has a smoother, more natural flow and a warmer tone compared to Voice A, which sounds slightly more robotic."
+    }
+  ]
+}
