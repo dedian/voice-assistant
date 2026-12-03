@@ -1,0 +1,140 @@
+"""STT: faster-whisper transcription (CPU, int8).
+
+Model: small.en by default (244MB, ~10-20x realtime on 8 cores). Override with
+STT_MODEL env var (e.g. "medium", "turbo" for large-v3-turbo).
+
+Usage:
+    .venv/bin/python stt.py                        # benchmark on ab_streaming WAVs (known ground truth)
+    .venv/bin/python stt.py path/to/file.wav       # transcribe a single file
+    .venv/bin/python stt.py --model medium         # different model size
+"""
+import argparse
+import os
+import re
+import time
+
+import numpy as np
+from faster_whisper import WhisperModel
+from scipy.io import wavfile
+from scipy.signal import resample_poly
+
+DEFAULT_MODEL = os.environ.get("STT_MODEL", "small.en")
+DEVICE = "cpu"
+COMPUTE = "int8"
+TARGET_SR = 16000  # faster-whisper expects 16kHz float32 mono when given an array
+
+_model = None
+
+
+def get_model(size: str = DEFAULT_MODEL) -> WhisperModel:
+    global _model
+    if _model is None:
+        t0 = time.time()
+        _model = WhisperModel(size, device=DEVICE, compute_type=COMPUTE)
+        print(f"[stt] loaded {size} on {DEVICE} ({COMPUTE}) in {time.time()-t0:.1f}s")
+    return _model
+
+
+def load_wav(path: str) -> np.ndarray:
+    """Load a WAV file as float32 mono at 16kHz (the faster-whisper array interface).
+
+    Bypasses faster-whisper's av.open file decode (PyAV 19 dropped the
+    metadata_errors kwarg it passes), and matches the real mic->STT path.
+    """
+    sr, data = wavfile.read(path)
+    if data.ndim > 1:
+        data = data.mean(axis=1)  # mixdown to mono
+    if data.dtype == np.int16:
+        data = data.astype(np.float32) / 32768.0
+    elif data.dtype == np.int32:
+        data = data.astype(np.float32) / 2147483648.0
+    elif data.dtype == np.uint8:
+        data = (data.astype(np.float32) - 128.0) / 128.0
+    if sr != TARGET_SR:
+        g = __import__('math').gcd(sr, TARGET_SR)
+        data = resample_poly(data, TARGET_SR // g, sr // g)
+    return data.astype(np.float32)
+
+
+def transcribe(audio, size: str = DEFAULT_MODEL) -> tuple[str, float, float]:
+    """audio: WAV path or float32 16kHz mono ndarray. Returns (text, elapsed, duration)."""
+    if isinstance(audio, (str, os.PathLike)):
+        audio = load_wav(audio)
+    model = get_model(size)
+    t0 = time.time()
+    segments, info = model.transcribe(audio, language="en", beam_size=1,
+                                     vad_filter=False, condition_on_previous_text=False)
+    text = " ".join(s.text.strip() for s in segments)
+    return text, time.time() - t0, info.duration
+
+
+# --- WER (word error rate) against known ground truth -----------------------
+
+def _norm(text: str) -> list[str]:
+    text = text.lower()
+    text = re.sub(r"[^a-z0-9'\s]", "", text)
+    return text.split()
+
+
+def wer(ref: str, hyp: str) -> float:
+    """Word error rate via Levenshtein on word lists."""
+    r, h = _norm(ref), _norm(hyp)
+    if not r:
+        return 0.0 if not h else 1.0
+    d = [[0] * (len(h) + 1) for _ in range(len(r) + 1)]
+    for i in range(len(r) + 1):
+        d[i][0] = i
+    for j in range(len(h) + 1):
+        d[0][j] = j
+    for i in range(1, len(r) + 1):
+        for j in range(1, len(h) + 1):
+            cost = 0 if r[i-1] == h[j-1] else 1
+            d[i][j] = min(d[i-1][j] + 1, d[i][j-1] + 1, d[i-1][j-1] + cost)
+    return d[len(r)][len(h)] / len(r)
+
+
+# --- benchmark on the ab_streaming WAVs (clean synthetic, known text) -------
+
+def benchmark(size: str = DEFAULT_MODEL):
+    import glob
+    # ground truth: the full TEXTS from ab_streaming (import, don't duplicate)
+    from ab_streaming import TEXTS
+    files = sorted(glob.glob("ab_streaming/*.wav"))
+    if not files:
+        print("no ab_streaming/*.wav found — run ab_streaming.py first")
+        return
+    print(f"model: {size}  device: {DEVICE} ({COMPUTE})")
+    print(f"{'file':45s} {'dur':>5s} {'time':>6s} {'rtf':>6s} {'WER':>6s}")
+    tot_wer, tot_rtf, n = 0.0, 0.0, 0
+    for f in files:
+        key = re.sub(r"_(A|B)_(stream|whole)\.wav$", "", os.path.basename(f))
+        ref = TEXTS.get(key, "")
+        if not ref:
+            continue
+        text, elapsed, dur = transcribe(f, size)
+        w = wer(ref, text)
+        rtf = elapsed / dur if dur else 0
+        tot_wer += w
+        tot_rtf += rtf
+        n += 1
+        print(f"{os.path.basename(f):45s} {dur:5.1f} {elapsed:6.2f} {rtf:6.2f} {w:6.1%}")
+        print(f"    ref: {ref[:80]}...")
+        print(f"    hyp: {text[:80]}...")
+    if n:
+        print(f"\navg WER {tot_wer/n:.1%}   avg RTF {tot_rtf/n:.2f} "
+              f"(1.0 = realtime; lower = faster than realtime)")
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("files", nargs="*", help="WAV files to transcribe (no files = benchmark)")
+    ap.add_argument("--model", default=DEFAULT_MODEL, help="faster-whisper model size")
+    args = ap.parse_args()
+
+    if args.files:
+        get_model(args.model)
+        for f in args.files:
+            text, elapsed, dur = transcribe(f, args.model)
+            print(f"[{os.path.basename(f)}] {dur:.1f}s audio in {elapsed:.2f}s:\n{text}\n")
+    else:
+        benchmark(args.model)

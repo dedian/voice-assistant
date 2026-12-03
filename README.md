@@ -108,9 +108,35 @@ Kokoro has no SSML/emotion tags — prosody comes only from punctuation and voic
 
 **Caveats**: judge is the same model family as the generator (self-preference bias, especially for timbre); single 7s sample per voice in the round-robin. Prosody findings held across 3 voices, which is the real evidence.
 
+### Voice input research (STT landscape, 2026) ✅
+
+Researched before implementation (same approach as the TTS side). Sources: HF Open ASR Leaderboard (raw CSV, same-audio harness — the one place these models are genuinely comparable), model cards, 2026 comparison articles (localaimaster, openvoxai, gladia, digitalapplied, salad).
+
+**The landscape moved.** Parameter count no longer predicts accuracy — a 600M model beats a 24B model. NVIDIA Parakeet is now the English accuracy/speed leader; Whisper is no longer the default assumption, it's the multilingual fallback.
+
+| Model | Params | Avg WER (EN short-form, Open ASR Leaderboard) | Real-time factor | Notes |
+|---|---|---|---|---|
+| **Parakeet TDT 0.6B v3** | 0.6B | **6.32%** | ~3,332× (ref hw) | English + 24 European langs. CC BY 4.0. Not natively streaming (chunked). CPU via parakeet.cpp (ggml, no Python) or NeMo |
+| Moonshine streaming-medium | 0.245B | 6.66% | 566× on CPU | Built for streaming; non-English weights non-commercial >$1M rev |
+| Voxtral Mini 3B | 4.7B | 7.05% | — | Audio-native LLM (can answer questions about audio, not just transcribe) |
+| Whisper large-v3 | 1.55B | 7.44% | 145× | 99 languages, MIT. ~10GB VRAM full precision; int8 ~2.9GB via faster-whisper |
+| Whisper large-v3-turbo | 0.8B | 7.83% | 200× (A100) | Distilled large-v3; best Whisper/CPU speed-accuracy trade |
+| Moonshine base | 0.06B | 9.99% | 566× | Raspberry-Pi class |
+| Nemotron 3.5 ASR Streaming 0.6B | 0.6B | — (FLEURS only) | — | **Native** cache-aware streaming, 80–1120ms chunks, 40 locales. The live-mic design pick |
+
+**Per-dataset shape matters**: on clean single-speaker audio (LibriSpeech clean) every top model is near-perfect (1.9–2.1 WER). The gaps open up on meetings (AMI: Parakeet 11.4 vs Whisper-large-v3 16.0) and accented speech (everything ~quintuples). A push-to-talk assistant mostly produces the *easy* case: one speaker, clean, short utterances.
+
+**Fit for this project** (CPU is the common path — GPU is held by llama-swap; USB mic; short PTT utterances):
+- **faster-whisper + `small.en`** (244MB, already installed) — zero new deps, ~10–20× realtime on 8 cores, transcript of a 5s utterance in well under a second. Accuracy ceiling is lower than Parakeet, but on short clean speech the gap is small. **Start here.**
+- **Parakeet TDT 0.6B v3** — the accuracy/speed upgrade if small.en isn't accurate enough on real mic audio (test with the same A/B method as TTS: record real utterances, compare WER + latency). Runtime friction: parakeet.cpp (C++, GGUF, no Python) or NeMo (heavy).
+- **Nemotron 3.5 ASR Streaming** — the one to look at when we go *hands-free* (native streaming chunks), not for PTT.
+- **VAD**: Silero VAD (standard, ONNX, tiny) for the hands-free stage; not needed for push-to-talk.
+
+**Decision**: faster-whisper `small.en` for push-to-talk (verifiable now, no new deps), Parakeet as the documented upgrade path, Nemotron/Silero when we do hands-free. Re-test with real mic audio before committing — same "judge + user's ear is final" method as TTS.
+
 ## Next steps
 
-1. **Voice input** — faster-whisper + VAD, push-to-talk first, then hands-free.
+1. **Voice input** — faster-whisper `small.en` + push-to-talk first (research above; Parakeet TDT 0.6B v3 = documented upgrade path, Nemotron 3.5 streaming = hands-free stage).
 2. **Full loop** — mic → VAD → STT → LLM (stream) → TTS, with barge-in (TTS side is ready: `chat.py --voice` synthesizes and plays each reply; `--stream-tts` gives per-sentence speak-while-generating for latency).
 3. **Tools / tool calling** — give the assistant actions: function calling via the OpenAI-compatible `tools` parameter (needs verification that gemma4-12b handles structured tool calls reliably), starting with simple utilities (get time/date, calculator, web search) and growing from there.
 4. **Long/short-term memory** — short-term: conversation context beyond a single session; long-term: persistent facts/preferences about the user. Before implementing, research current best practices for memory in local LLM setups (e.g. Mem0, Letta/MemGPT, Graphiti, Zep, Cognee — and simpler DIY options like SQLite + embeddings or a rolling summary).
