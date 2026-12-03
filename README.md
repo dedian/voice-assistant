@@ -27,15 +27,18 @@ The LLM chat loop is proven: the model answers quickly, concisely, and in a spok
 | `bench.py` | Benchmark harness: streams responses, measures TTFT + total latency across sample questions. Also defines `build_system()` (date injection) and `ask_with_messages()` |
 | `chat.py` | Interactive chat REPL: multi-turn, streaming to stdout. Commands: `/quit`, `/reset`, `/prompt`, `/voices [name]` (list/pick TTS voice at runtime) |
 | `edge_cases.py` | Edge-case interrogation suite (ASR typos, lists, ramble bait, adversarial, multi-turn) — prints full responses for manual review |
-| `system_prompt.txt` | Current best system prompt (v2) |
+| `system_prompt.txt` | Current best system prompt (v3) |
 | `tts.py` | Kokoro-82M speaker: sentence queue, background synthesis thread, playback via sounddevice |
-| `system_prompt_v1.txt` | Earlier prompt draft, kept for comparison |
+| `system_prompt_v1.txt` / `system_prompt_v2.txt` | Earlier prompt drafts, kept for comparison |
+| `prosody_tune.py` | Prosody tuning loop: prompt-style candidates → Kokoro → gemma4-12b audio judge. `--pairwise` for win-matrix judging |
+| `voice_judge.py` | Round-robin pairwise ranking of all `voice_samples/*.wav` by the audio judge |
+| `ab_listen.py` | A/B playback of voice samples in rotating rounds (position-bias control) |
 | `.venv/` | Python 3.12 venv (uv-managed) with `kokoro`, `sounddevice`, `scipy` — chat.py needs it for `--voice` |
 | `requirements.txt` | Pinned dependencies (bench/edge: requests; voice: kokoro, sounddevice, scipy, numpy) |
 
-### System prompt (v2, current)
+### System prompt (v3, current)
 
-> You are a friendly voice assistant. The user is talking to you, so respond the way a person would speak: short, natural, and direct. Answer in as few words as possible — one or two sentences unless the user asks for details. No markdown, no lists, no emojis. Never use filler like "Sure!", "Great question!", or "I'd be happy to help."
+> You are a friendly voice assistant. The user is talking to you, so respond the way a person would speak: short, natural, and direct. Answer in as few words as possible — one or two sentences unless the user asks for details. No markdown, no lists, no emojis. Never use filler like "Sure!", "Great question!", or "I'd be happy to help." Write exactly how people talk: contractions, fragments, trailing thoughts. Use commas for breath pauses, and question marks when genuinely asking something.
 
 ### Benchmark results (v2, after model warmup)
 
@@ -59,6 +62,7 @@ The LLM chat loop is proven: the model answers quickly, concisely, and in a spok
 |---|---|---|
 | v1 | Baseline: "answer directly and concisely… no markdown" | Good, but some answers verbose for speech |
 | v2 | "respond the way a person would speak", "as few words as possible" | Measurably shorter answers (e.g. 0.46s → 0.32s on the runs question), more natural tone |
+| v3 | + conversational phrasing instruction (contractions, fragments, commas as breaths) | Adopted after prosody tuning: won or tied for 1st on every voice tested (see below) |
 
 ### Known caveats
 
@@ -78,13 +82,35 @@ Tested via `edge_cases.py` (25 single-shot + 3 multi-turn). Handled well: ASR-st
 - **Usage**: `.venv/bin/python chat.py --voice` (default voice: `af_heart`, swap at startup with `--tts-voice`, or interactively with `/voices` — lists the 20 American-English voices, prompts for a pick, speaks a confirmation).
 - Note: system Python is 3.14; kokoro's spacy dep needs ≤3.12, hence the uv-managed `.venv`.
 
+### Prosody tuning (LLM audio judge) ✅
+
+Kokoro has no SSML/emotion tags — prosody comes only from punctuation and voice choice (verified: caps, emoji, `[emotion]` markers are ignored). So the tunable lever is the LLM's punctuation/phrasing, and the judge is `gemma4-12b` itself, with audio input (`--mmproj` in llama-swap; `input_audio` content parts).
+
+**Method** (`prosody_tune.py`): 5 candidates — baseline, `pauses` (ellipses/semicolons), `rhythm` (sentence-length variation), `conversational` (contractions/fragments/commas as breaths), `faster` (TTS speed 1.15) — each rendered through Kokoro (fixed voice, 3 prompts), then judged pairwise by the audio model (order shuffled per match). Absolute 0–10 scoring was tried first and discarded: the judge compresses at 9–10 and can't discriminate. Pairwise is decisive.
+
+**Results** (pairwise wins, 12 matches each):
+
+| Voice | Winner | Baseline rank |
+|---|---|---|
+| af_heart | conversational 9-3, pauses 8-4 | 4th |
+| am_puck | three-way tie (rhythm/conversational/faster 7-5) | 4th |
+| af_sky | **conversational 10-2 (blowout)** | 5th (2-10) |
+
+- `conversational` is the only candidate top-1/top-2 on every voice → adopted as v3.
+- The best style is **voice-dependent**: am_puck is a fixed point (levers barely move it); af_heart and af_sky respond strongly. This favors keeping af_heart — it's tunable.
+- af_sky's "robotic" quality (user's ear) was style-dependent: baseline af_sky lost 10/12, conversational af_sky won 10/12.
+
+**Voice round-robin** (`voice_judge.py`, all 20 voices, 190 matches): judge's top = af_sky (14-5), then af_aoede/af_kore/af_nova/am_onyx (12-7); af_nicole last (3-16). User's ear picked **af_heart** (higher pitch, clear enunciation — cuts through TV speakers), beating the judge's favorites in A/B (`ab_listen.py`). Judge = useful prior, ear = final authority.
+
+**Caveats**: judge is the same model family as the generator (self-preference bias, especially for timbre); single 7s sample per voice in the round-robin. Prosody findings held across 3 voices, which is the real evidence.
+
 ## Next steps
 
-1. **Prompt iteration v3** — based on REPL + edge-case findings (e.g. number handling, "I don't know" phrasing, refusal style).
-2. **Voice input** — faster-whisper + VAD, push-to-talk first, then hands-free.
-3. **Full loop** — mic → VAD → STT → LLM (stream) → TTS, with barge-in (TTS side is ready: `chat.py --voice` already streams sentences to Kokoro).
-4. **Tools / tool calling** — give the assistant actions: function calling via the OpenAI-compatible `tools` parameter (needs verification that gemma4-12b handles structured tool calls reliably), starting with simple utilities (get time/date, calculator, web search) and growing from there.
-5. **Long/short-term memory** — short-term: conversation context beyond a single session; long-term: persistent facts/preferences about the user. Before implementing, research current best practices for memory in local LLM setups (e.g. Mem0, Letta/MemGPT, Graphiti, Zep, Cognee — and simpler DIY options like SQLite + embeddings or a rolling summary).
+1. **Voice input** — faster-whisper + VAD, push-to-talk first, then hands-free.
+2. **Full loop** — mic → VAD → STT → LLM (stream) → TTS, with barge-in (TTS side is ready: `chat.py --voice` already streams sentences to Kokoro).
+3. **Tools / tool calling** — give the assistant actions: function calling via the OpenAI-compatible `tools` parameter (needs verification that gemma4-12b handles structured tool calls reliably), starting with simple utilities (get time/date, calculator, web search) and growing from there.
+4. **Long/short-term memory** — short-term: conversation context beyond a single session; long-term: persistent facts/preferences about the user. Before implementing, research current best practices for memory in local LLM setups (e.g. Mem0, Letta/MemGPT, Graphiti, Zep, Cognee — and simpler DIY options like SQLite + embeddings or a rolling summary).
+5. **Optional: objective audio features** — librosa pitch-variance/pause stats as an LLM-independent signal for prosody tuning (correlate against the judge).
 
 ## Usage
 
@@ -96,6 +122,9 @@ python3 edge_cases.py                  # edge-case interrogation (manual review)
 .venv/bin/python chat.py               # text chat REPL
 .venv/bin/python chat.py --voice       # chat REPL with Kokoro TTS (af_heart, device auto-detected)
 .venv/bin/python chat.py --voice --tts-device cpu   # force CPU (or cuda)
+.venv/bin/python prosody_tune.py --pairwise --voice af_heart   # prosody tuning (5 candidates, pairwise judge)
+.venv/bin/python voice_judge.py                                # rank all voice_samples/*.wav (round-robin)
+.venv/bin/python ab_listen.py af_heart af_sky                 # A/B playback, rotating rounds
 ```
 
 Dependencies: `requirements.txt` (requests for bench/edge cases; kokoro+sounddevice+scipy+numpy for voice). Voice needs the uv-managed `.venv` (Python 3.12): `uv venv --python 3.12 .venv && uv pip install -r requirements.txt`. Model must be reachable at `localhost:8001`.
