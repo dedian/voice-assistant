@@ -25,7 +25,9 @@ The LLM chat loop is proven: the model answers quickly, concisely, and in a spok
 | File | Purpose |
 |---|---|
 | `bench.py` | Benchmark harness: streams responses, measures TTFT + total latency across sample questions. Also defines `build_system()` (date injection) and `ask_with_messages()` |
-| `chat.py` | Interactive chat REPL: multi-turn, streaming to stdout. Commands: `/quit`, `/reset`, `/prompt`, `/voices [name]` (list/pick TTS voice at runtime) |
+| `chat.py` | Interactive chat REPL: multi-turn, streaming to stdout. `--voice` = Kokoro TTS (whole-response by default, `--stream-tts` = per-sentence). Commands: `/quit`, `/reset`, `/prompt`, `/voices [name]` (list/pick TTS voice at runtime) |
+| `ab_streaming.py` | A/B: per-sentence vs whole-response synthesis — same text, both modes, saves WAVs + prints timing + plays pairs |
+| `judge_streaming.py` | Pairwise audio judge on the A/B WAVs (5 matches/pair, shuffled order) |
 | `edge_cases.py` | Edge-case interrogation suite (ASR typos, lists, ramble bait, adversarial, multi-turn) — prints full responses for manual review |
 | `system_prompt.txt` | Current best system prompt (v3) |
 | `tts.py` | Kokoro-82M speaker: sentence queue, background synthesis thread, playback via sounddevice |
@@ -80,7 +82,7 @@ Tested via `edge_cases.py` (27 single-shot + 3 multi-turn). Handled well: ASR-st
 
 - **Choice: Kokoro-82M** (researched 2026 landscape: Kokoro = community standard for local voice assistants; Piper = tiny hardware; Chatterbox Turbo = later upgrade for cloned/premium voice; Qwen3-TTS/MOSS Nano = multilingual options).
 - **Device auto-detect**: `--tts-device auto` (default) probes free VRAM via `torch.cuda.mem_get_info()` — loads on GPU if ≥4GB free (Kokoro-82M is ~0.5GB), else CPU. Override: `--tts-device cpu|cuda`. CPU: ~5–7× realtime steady state, 1.2s load — fine for sentence streaming. (With llama-swap holding a big model, the 16GB GPU is usually full, so CPU is the common path.)
-- **Sentence streaming**: `chat.py --voice` streams LLM tokens, splits on sentence boundaries, feeds each sentence to a background TTS thread that synthesizes and plays immediately. First sentence starts speaking while the LLM is still generating.
+- **Synthesis granularity**: default is **whole-response** — the full reply is synthesized in one Kokoro call, so prosody flows continuously across sentences. A/B tested (`ab_streaming.py` + `judge_streaming.py`): whole-response won 15–0 in pairwise audio judging (per-sentence mode has audible seams + ~4% dead air), and the latency cost is small because v3.1 keeps replies to 1–2 sentences (~0.5–0.8s synthesis). `--stream-tts` restores per-sentence streaming (speak while generating) if you want it.
 - **Usage**: `.venv/bin/python chat.py --voice` (default voice: `af_heart`, swap at startup with `--tts-voice`, or interactively with `/voices` — lists the 20 American-English voices, prompts for a pick, speaks a confirmation).
 - Note: system Python is 3.14; kokoro's spacy dep needs ≤3.12, hence the uv-managed `.venv`.
 
@@ -109,7 +111,7 @@ Kokoro has no SSML/emotion tags — prosody comes only from punctuation and voic
 ## Next steps
 
 1. **Voice input** — faster-whisper + VAD, push-to-talk first, then hands-free.
-2. **Full loop** — mic → VAD → STT → LLM (stream) → TTS, with barge-in (TTS side is ready: `chat.py --voice` already streams sentences to Kokoro).
+2. **Full loop** — mic → VAD → STT → LLM (stream) → TTS, with barge-in (TTS side is ready: `chat.py --voice` synthesizes and plays each reply; `--stream-tts` gives per-sentence speak-while-generating for latency).
 3. **Tools / tool calling** — give the assistant actions: function calling via the OpenAI-compatible `tools` parameter (needs verification that gemma4-12b handles structured tool calls reliably), starting with simple utilities (get time/date, calculator, web search) and growing from there.
 4. **Long/short-term memory** — short-term: conversation context beyond a single session; long-term: persistent facts/preferences about the user. Before implementing, research current best practices for memory in local LLM setups (e.g. Mem0, Letta/MemGPT, Graphiti, Zep, Cognee — and simpler DIY options like SQLite + embeddings or a rolling summary).
 5. **Optional: objective audio features** — librosa pitch-variance/pause stats as an LLM-independent signal for prosody tuning (correlate against the judge).
@@ -124,6 +126,9 @@ python3 edge_cases.py                  # edge-case interrogation (manual review)
 .venv/bin/python chat.py               # text chat REPL
 .venv/bin/python chat.py --voice       # chat REPL with Kokoro TTS (af_heart, device auto-detected)
 .venv/bin/python chat.py --voice --tts-device cpu   # force CPU (or cuda)
+.venv/bin/python chat.py --voice --stream-tts       # per-sentence streaming TTS (default is whole-response)
+.venv/bin/python ab_streaming.py                    # A/B: streaming vs whole-response synthesis (saves WAVs + plays)
+.venv/bin/python judge_streaming.py                 # pairwise audio judge on the A/B WAVs
 .venv/bin/python prosody_tune.py --pairwise --voice af_heart   # prosody tuning (5 candidates, pairwise judge)
 .venv/bin/python voice_judge.py                                # rank all voice_samples/*.wav (round-robin)
 .venv/bin/python ab_listen.py af_heart af_sky                 # A/B playback, rotating rounds

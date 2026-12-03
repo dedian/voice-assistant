@@ -2,7 +2,9 @@
 """Interactive chat REPL against the local LLM.
 
 Multi-turn, streams tokens to stdout as they arrive.
-Add --voice for Kokoro TTS: sentences are synthesized and played as they complete.
+Add --voice for Kokoro TTS. Default: whole-response synthesis (better cross-sentence
+prosody, judged 15-0 over per-sentence streaming — see ab_streaming.py). Pass
+--stream-tts to synthesize per sentence as the LLM streams instead.
 
 Commands: /quit (exit), /reset (clear conversation), /prompt (show system prompt)
 """
@@ -79,6 +81,8 @@ def main():
     parser.add_argument("--tts-voice", default="af_heart")
     parser.add_argument("--tts-device", default="auto", choices=["auto", "cpu", "cuda"],
                         help="TTS device: auto = GPU if >=4GB VRAM free, else CPU")
+    parser.add_argument("--stream-tts", action="store_true",
+                        help="synthesize per sentence as the LLM streams (default: whole response, better prosody)")
     args = parser.parse_args()
 
     system = build_system(open(SYSTEM_PROMPT_FILE).read().strip())
@@ -138,7 +142,12 @@ def main():
         messages.append({"role": "user", "content": user})
         print("assistant> ", end="", flush=True)
         try:
-            reply = stream_reply(messages, on_sentence=speaker.say if speaker else None)
+            if speaker and args.stream_tts:
+                reply = stream_reply(messages, on_sentence=speaker.say)
+            else:
+                reply = stream_reply(messages)
+                if speaker:
+                    speaker.say(reply)
         except Exception as e:
             print(f"\n[error] {e}")
             messages.pop()
