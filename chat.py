@@ -1,0 +1,131 @@
+#!/usr/bin/env python3
+"""Interactive chat REPL against the local LLM.
+
+Multi-turn, streams tokens to stdout as they arrive.
+Add --voice for Kokoro TTS: sentences are synthesized and played as they complete.
+
+Commands: /quit (exit), /reset (clear conversation), /prompt (show system prompt)
+"""
+import argparse
+import json
+import sys
+from datetime import date
+
+import requests
+
+BASE = "http://localhost:8001/v1"
+MODEL = "gemma4-12b-gguf-noreasoning"
+SYSTEM_PROMPT_FILE = "system_prompt.txt"
+
+
+def build_system(base: str) -> str:
+    """Append the current date so the model can answer date questions."""
+    today = date.today().strftime("%A, %B %d, %Y")
+    return f"{base}\n\nToday is {today}."
+
+
+def stream_reply(messages, on_sentence=None):
+    """Stream a reply. Prints tokens as they arrive; calls on_sentence(text) per sentence."""
+    r = requests.post(
+        f"{BASE}/chat/completions",
+        json={"model": MODEL, "messages": messages, "stream": True, "temperature": 0.3},
+        stream=True,
+        timeout=120,
+    )
+    r.raise_for_status()
+    full = []
+    buf = []
+    for line in r.iter_lines():
+        if not line:
+            continue
+        line = line.decode()
+        if not line.startswith("data: "):
+            continue
+        data = line[6:]
+        if data.strip() == "[DONE]":
+            break
+        delta = json.loads(data)
+        content = delta.get("choices", [{}])[0].get("delta", {}).get("content")
+        if content:
+            full.append(content)
+            print(content, end="", flush=True)
+            buf.append(content)
+            text = "".join(buf)
+            # flush completed sentences (terminator followed by space or end)
+            while True:
+                idx = -1
+                for term in (". ", "! ", "? ", ".\n", "!\n", "?\n"):
+                    i = text.find(term)
+                    if i != -1 and (idx == -1 or i < idx):
+                        idx = i
+                if idx == -1:
+                    break
+                sentence = text[: idx + 1].strip()
+                buf = [text[idx + 2 :]]
+                text = "".join(buf)
+                if sentence and on_sentence:
+                    on_sentence(sentence)
+    if buf and on_sentence:
+        tail = "".join(buf).strip()
+        if tail:
+            on_sentence(tail)
+    print()
+    return "".join(full)
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--voice", action="store_true", help="speak replies with Kokoro TTS")
+    parser.add_argument("--tts-voice", default="af_heart")
+    args = parser.parse_args()
+
+    system = build_system(open(SYSTEM_PROMPT_FILE).read().strip())
+    messages = [{"role": "system", "content": system}]
+
+    speaker = None
+    if args.voice:
+        from tts import Speaker
+
+        speaker = Speaker(voice=args.tts_voice)
+        speaker.start()
+
+    print(f"Chat with {MODEL} (prompt: {SYSTEM_PROMPT_FILE}, voice: {'on' if args.voice else 'off'})")
+    print("Type /quit to exit, /reset to clear history.\n")
+
+    while True:
+        try:
+            user = input("you> ")
+        except (EOFError, KeyboardInterrupt):
+            print()
+            break
+        user = user.strip()
+        if not user:
+            continue
+        if user == "/quit":
+            break
+        if user == "/reset":
+            messages = [{"role": "system", "content": system}]
+            print("(history cleared)\n")
+            continue
+        if user == "/prompt":
+            print(system, "\n")
+            continue
+        messages.append({"role": "user", "content": user})
+        print("assistant> ", end="", flush=True)
+        try:
+            reply = stream_reply(messages, on_sentence=speaker.say if speaker else None)
+        except Exception as e:
+            print(f"\n[error] {e}")
+            messages.pop()
+            continue
+        if speaker:
+            speaker.wait()
+        messages.append({"role": "assistant", "content": reply or ""})
+        print()
+
+    if speaker:
+        speaker.stop()
+
+
+if __name__ == "__main__":
+    main()
