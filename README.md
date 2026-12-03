@@ -88,6 +88,14 @@ Tested via `edge_cases.py` (27 single-shot + 3 multi-turn). Handled well: ASR-st
 - **Usage**: `.venv/bin/python chat.py --voice` (default voice: `af_heart`, swap at startup with `--tts-voice`, or interactively with `/voices` — lists the 20 American-English voices, prompts for a pick, speaks a confirmation).
 - Note: system Python is 3.14; kokoro's spacy dep needs ≤3.12, hence the uv-managed `.venv`.
 
+### Voice input (faster-whisper, push-to-talk) ✅
+
+- **Model: faster-whisper `small.en`** (CPU, int8). Benchmark on `ab_streaming/` ground truth: **1.5% avg WER, ~12× realtime** (RTF 0.08). Real mic (Logi H340) transcripts clean. Upgrade path: Parakeet TDT 0.6B v3 (6.32% WER, ~3332× RT) if small.en proves insufficient; Nemotron 3.5 ASR Streaming if we go live-mic.
+- **Push-to-talk**: `chat.py --mic` — type `!`, Enter, speak, Enter. `stt.record_ptt()` captures from the pipewire default device (13) at its native rate, resamples to 16kHz, trims trailing silence. The STT model warms in a background thread at startup so the first `!` is fast.
+- **Device gotcha**: raw ALSA `hw:` input devices (e.g. the headset on device 9) xrun under the GIL at small block sizes; the pipewire default (13) is stable (0 overflows) and software-resamples. `--mic-device` overrides.
+- **Interface**: `stt.transcribe()` takes a WAV path or a 16kHz float32 mono ndarray (bypasses faster-whisper's `av.open` file decode, which PyAV 19 broke via a dropped `metadata_errors` kwarg).
+- **Verified end-to-end**: mic → STT → LLM (stream) → Kokoro TTS. Real speech transcribed accurately, replies spoken.
+
 ### Prosody tuning (LLM audio judge) ✅
 
 Kokoro has no SSML/emotion tags — prosody comes only from punctuation and voice choice (verified: caps, emoji, `[emotion]` markers are ignored). So the tunable lever is the LLM's punctuation/phrasing, and the judge is `gemma4-12b` itself, with audio input (`--mmproj` in llama-swap; `input_audio` content parts).
