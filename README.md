@@ -69,7 +69,7 @@ The LLM chat loop is proven: the model answers quickly, concisely, and in a spok
 
 - **First request costs ~2.7s** — llama-swap loads the model on demand. Keep it preloaded for real use.
 - **Number wobble** — at temp 0.3 the model still hallucinates numbers inconsistently (e.g. Elbrus height in feet: 21,871 in one run, 18,510 in another; true: ~18,510). Voice users will trust it. Candidate mitigations: lower temperature for factual Qs, or a numeric sanity check pass.
-- **Time guessing** — "what time is it?" gets a confident but fabricated time (e.g. "about 10:42 AM"), because `build_system()` injects the date but not the time. Fix is trivial: inject the time too.
+- **Time guessing** — "what time is it?" gets a confident but fabricated time (e.g. "about 10:42 AM"), because `build_system()` injects the date but not the time. Decision (v3.1): keep date-only injection for now; the permanent fix is a **time/date tool call** (see Tools roadmap item) so the assistant checks rather than being told.
 - **Date awareness** — the model has no idea of the real date; `build_system()` injects "Today is <date>" at runtime (chat.py, bench.py, edge_cases.py all use it).
 
 ### Edge-case interrogation results (v2 prompt + date injection)
