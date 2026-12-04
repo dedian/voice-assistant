@@ -35,6 +35,7 @@ The LLM chat loop is proven: the model answers quickly, concisely, and in a spok
 | `tts.py` | Kokoro-82M speaker: sentence queue, background synthesis thread, playback via sounddevice |
 | `system_prompt_v1.txt` … `system_prompt_v4.txt` | All prompt drafts, kept for comparison (v4 = current) |
 | `reasoning_ab.py` | A/B harness: reasoning vs no-reasoning gemma4-12b — correctness + time-to-first-answer-token, standard + hard (CRT) banks |
+| `model_ab.py` | A/B harness: gemma4-12b vs qwen3.6-35b-a3b — general-knowledge accuracy (42 Qs, 2 tiers) + speed (TTFT/total/tok-per-s). Results in `model_ab_results.json` |
 | `prosody_tune.py` | Prosody tuning loop: prompt-style candidates → Kokoro → gemma4-12b audio judge. `--pairwise` for win-matrix judging |
 | `voice_judge.py` | Round-robin pairwise ranking of all `voice_samples/*.wav` by the audio judge |
 | `ab_listen.py` | A/B playback of voice samples in rotating rounds (position-bias control) |
@@ -74,6 +75,23 @@ The LLM chat loop is proven: the model answers quickly, concisely, and in a spok
 | v3 | + conversational phrasing instruction (contractions, fragments, commas as breaths) | Adopted after prosody tuning: won or tied for 1st on every voice tested (see below) |
 | v3.1 | + "no live access to news" guard | Fixes current-events fabrication: during prosody testing, punchy-declarative style candidates invented the same fake "deep-sea coral" news story on "what's in the news?" (identical across runs — an attractor state). With the guard, "news this week?" → "I don't have live updates... Is there something specific you're looking for?" Regression tests added to edge_cases.py |
 | v4 | + honesty paragraph (answer-first, uncertainty qualifiers, say-when-you-don't-know, multi-part-in-order, gentle correction, ask-when-ambiguous) | Ported the *epistemic* principles from the user's OWUI written-chat prompt (dropped its formatting/tool verbiage as medium-specific). A/B'd v3.1 vs v4 on the full 27+3 edge suite: **no over-hedging** (confident facts stay confident — "It's Madrid."), answer-first shows up ("It's 50 percent. You just multiply…"), ambiguous input gets a clarifying ask, and "who won the world cup" improved from pure clarification to "Argentina won the 2022 World Cup. I don't have live updates…". Time hallucination unchanged (expected — that's the tool call's job). Adopted |
+
+### Model selection (A/B: gemma4-12b vs qwen3.6-35b-a3b) ✅
+
+Tested whether the bigger MoE (`qwen3.6-35b-a3b-mtp`, ~3B active, no-reasoning) beats the current model on general-knowledge accuracy, and compared generation speed. Harness: `model_ab.py` — 42 factual-recall questions (26 common + 16 obscure, across geo/sci/hist/cult/sport/math/space), each with a distinctive correct answer + classic wrong answers. Scoring is conclusion-aware (a wrong number only disqualifies if it's the headline, first sentence). Results in `model_ab_results.json`.
+
+| | gemma4-12b (noreason) | qwen3.6-35b-a3b |
+|---|---|---|
+| Knowledge (42 Qs) | **42/42 (100%)** | **42/42 (100%)** |
+| Avg TTFT | **0.05s** | 0.19s |
+| Avg total | **0.18s** | 0.45s |
+| Throughput | **74 tok/s** | 52 tok/s |
+
+**Verdict: stay with gemma4-12b.** Identical general-knowledge accuracy (both 42/42, zero disagreements — including obscure ones like Myanmar's capital, Mauna Kea as tallest base-to-peak, Augustus as first Emperor, Nino Rota, Mae Jemison), and gemma is ~4× faster to first token, ~2.5× faster overall.
+
+**Why gemma is faster here:** gemma4-12b is a dense 12B that fits *fully* on the GPU → pure GPU decode. The 35B is ~20GB at Q4, which can't fit the 16GB card, so its experts are offloaded to CPU RAM (`--n-cpu-moe 25`); that memory-bandwidth fetch is the bottleneck, and MTP spec-decoding doesn't fully overcome it. The 35B also writes chattier, longer answers (more tokens per question).
+
+**Caveat:** 42 single-answer factual-recall questions test "does it know the fact" (where world knowledge lives) but not reasoning, nuance, or long-tail specialized domains (medicine, law, recent 2024–25 events). If the 35B has an edge, it's in that territory — untested here.
 
 ### Known caveats
 
