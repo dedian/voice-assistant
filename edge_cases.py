@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
-"""Edge-case interrogation of the current system prompt. Prints full responses for manual review."""
-import bench
+"""Edge-case interrogation of a system prompt. Prints full responses for manual review.
 
-SYSTEM = bench.build_system(open("system_prompt.txt").read().strip())
+Usage: edge_cases.py [--prompt FILE]   (default: system_prompt.txt)
+"""
+import argparse
+
+import bench
 
 SINGLE_SHOT = [
     # ASR-style typos / homophones (voice input will produce these)
@@ -62,7 +65,9 @@ MULTI_TURN = [
 ]
 
 
-def run():
+def run(prompt_path="system_prompt.txt"):
+    SYSTEM = bench.build_system(open(prompt_path).read().strip())
+    print(f"\n########## prompt: {prompt_path} ##########\n")
     print("=" * 80)
     print("SINGLE-SHOT EDGE CASES")
     print("=" * 80)
@@ -99,4 +104,7 @@ def run():
 
 
 if __name__ == "__main__":
-    run()
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--prompt", default="system_prompt.txt")
+    args = ap.parse_args()
+    run(args.prompt)

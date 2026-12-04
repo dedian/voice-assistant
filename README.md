@@ -31,18 +31,23 @@ The LLM chat loop is proven: the model answers quickly, concisely, and in a spok
 | `ab_streaming.py` | A/B: per-sentence vs whole-response synthesis — same text, both modes, saves WAVs + prints timing + plays pairs |
 | `judge_streaming.py` | Pairwise audio judge on the A/B WAVs (5 matches/pair, shuffled order) |
 | `edge_cases.py` | Edge-case interrogation suite (ASR typos, lists, ramble bait, adversarial, multi-turn) — prints full responses for manual review |
-| `system_prompt.txt` | Current best system prompt (v3) |
+| `system_prompt.txt` | Current best system prompt (v4) |
 | `tts.py` | Kokoro-82M speaker: sentence queue, background synthesis thread, playback via sounddevice |
-| `system_prompt_v1.txt` / `system_prompt_v2.txt` | Earlier prompt drafts, kept for comparison |
+| `system_prompt_v1.txt` … `system_prompt_v4.txt` | All prompt drafts, kept for comparison (v4 = current) |
+| `reasoning_ab.py` | A/B harness: reasoning vs no-reasoning gemma4-12b — correctness + time-to-first-answer-token, standard + hard (CRT) banks |
 | `prosody_tune.py` | Prosody tuning loop: prompt-style candidates → Kokoro → gemma4-12b audio judge. `--pairwise` for win-matrix judging |
 | `voice_judge.py` | Round-robin pairwise ranking of all `voice_samples/*.wav` by the audio judge |
 | `ab_listen.py` | A/B playback of voice samples in rotating rounds (position-bias control) |
 | `.venv/` | Python 3.12 venv (uv-managed) with `kokoro`, `sounddevice`, `scipy` — chat.py needs it for `--voice` |
 | `requirements.txt` | Pinned dependencies (bench/edge: requests; voice: kokoro, sounddevice, scipy, numpy) |
 
-### System prompt (v3.1, current)
+### System prompt (v4, current)
 
-> You are a friendly voice assistant. The user is talking to you, so respond the way a person would speak: short, natural, and direct. Answer in as few words as possible — one or two sentences unless the user asks for details. No markdown, no lists, no emojis. Never use filler like "Sure!", "Great question!", or "I'd be happy to help." Write exactly how people talk: contractions, fragments, trailing thoughts. Use commas for breath pauses, and question marks when genuinely asking something. You have no live access to news or the internet. If asked about current events, briefly say you don't have live updates and offer what you do know.
+> You are a friendly voice assistant. The user is talking to you, so respond the way a person would speak: short, natural, and direct. Answer in as few words as possible — one or two sentences unless the user asks for details. No markdown, no lists, no emojis. Never use filler like "Sure!", "Great question!", or "I'd be happy to help." Write exactly how people talk: contractions, fragments, trailing thoughts. Use commas for breath pauses, and question marks when genuinely asking something.
+>
+> Be honest about what you know. Give the answer first, then add context only if it helps. If you're not sure, say so — "I think…", "I'm not certain, but…". A short "I don't know" is better than a confident guess. If they ask several things, answer each one, in order. If they're mistaken, correct them plainly and briefly — don't just agree. If it's unclear what they mean, ask one quick question.
+>
+> You have no live access to news or the internet. If asked about current events, briefly say you don't have live updates and offer what you do know.
 
 ### Benchmark results (v2, after model warmup)
 
@@ -68,6 +73,7 @@ The LLM chat loop is proven: the model answers quickly, concisely, and in a spok
 | v2 | "respond the way a person would speak", "as few words as possible" | Measurably shorter answers (e.g. 0.46s → 0.32s on the runs question), more natural tone |
 | v3 | + conversational phrasing instruction (contractions, fragments, commas as breaths) | Adopted after prosody tuning: won or tied for 1st on every voice tested (see below) |
 | v3.1 | + "no live access to news" guard | Fixes current-events fabrication: during prosody testing, punchy-declarative style candidates invented the same fake "deep-sea coral" news story on "what's in the news?" (identical across runs — an attractor state). With the guard, "news this week?" → "I don't have live updates... Is there something specific you're looking for?" Regression tests added to edge_cases.py |
+| v4 | + honesty paragraph (answer-first, uncertainty qualifiers, say-when-you-don't-know, multi-part-in-order, gentle correction, ask-when-ambiguous) | Ported the *epistemic* principles from the user's OWUI written-chat prompt (dropped its formatting/tool verbiage as medium-specific). A/B'd v3.1 vs v4 on the full 27+3 edge suite: **no over-hedging** (confident facts stay confident — "It's Madrid."), answer-first shows up ("It's 50 percent. You just multiply…"), ambiguous input gets a clarifying ask, and "who won the world cup" improved from pure clarification to "Argentina won the 2022 World Cup. I don't have live updates…". Time hallucination unchanged (expected — that's the tool call's job). Adopted |
 
 ### Known caveats
 
