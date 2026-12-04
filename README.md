@@ -31,20 +31,21 @@ The LLM chat loop is proven: the model answers quickly, concisely, and in a spok
 | `ab_streaming.py` | A/B: per-sentence vs whole-response synthesis — same text, both modes, saves WAVs + prints timing + plays pairs |
 | `judge_streaming.py` | Pairwise audio judge on the A/B WAVs (5 matches/pair, shuffled order) |
 | `edge_cases.py` | Edge-case interrogation suite (ASR typos, lists, ramble bait, adversarial, multi-turn) — prints full responses for manual review |
-| `system_prompt.txt` | Current best system prompt (v4) |
+| `system_prompt.txt` | Current best system prompt (v6) |
 | `tts.py` | Kokoro-82M speaker: sentence queue, background synthesis thread, playback via sounddevice |
-| `system_prompt_v1.txt` … `system_prompt_v4.txt` | All prompt drafts, kept for comparison (v4 = current) |
+| `system_prompt_v1.txt` … `system_prompt_v6.txt` | All prompt drafts, kept for comparison (v6 = current) |
 | `reasoning_ab.py` | A/B harness: reasoning vs no-reasoning gemma4-12b — correctness + time-to-first-answer-token, standard + hard (CRT) banks |
-| `model_ab.py` | A/B harness: gemma4-12b vs qwen3.6-35b-a3b — general-knowledge accuracy (42 Qs, 2 tiers) + speed (TTFT/total/tok-per-s). Results in `model_ab_results.json` |
+| `model_ab.py` | A/B harness: gemma4-12b vs qwen3.6-35b-a3b vs qwen4-35b-a3b — general-knowledge accuracy (42 Qs, 2 tiers) + speed (TTFT/total/tok-per-s). Results in `model_ab_results.json` |
+| `verbosity_probe.py` | Verbosity A/B: runs two system prompts over simple + detail-ask questions, reports per-question token counts (deterministic at `--temp 0`) |
 | `prosody_tune.py` | Prosody tuning loop: prompt-style candidates → Kokoro → gemma4-12b audio judge. `--pairwise` for win-matrix judging |
 | `voice_judge.py` | Round-robin pairwise ranking of all `voice_samples/*.wav` by the audio judge |
 | `ab_listen.py` | A/B playback of voice samples in rotating rounds (position-bias control) |
 | `.venv/` | Python 3.12 venv (uv-managed) with `kokoro`, `sounddevice`, `scipy` — chat.py needs it for `--voice` |
 | `requirements.txt` | Pinned dependencies (bench/edge: requests; voice: kokoro, sounddevice, scipy, numpy) |
 
-### System prompt (v4, current)
+### System prompt (v6, current)
 
-> You are a friendly voice assistant. The user is talking to you, so respond the way a person would speak: short, natural, and direct. Answer in as few words as possible — one or two sentences unless the user asks for details. No markdown, no lists, no emojis. Never use filler like "Sure!", "Great question!", or "I'd be happy to help." Write exactly how people talk: contractions, fragments, trailing thoughts. Use commas for breath pauses, and question marks when genuinely asking something.
+> You are a friendly voice assistant. The user is talking to you, so respond the way a person would speak: short, natural, and direct. Keep it short — usually one or two sentences, up to four or five when the answer needs it. No markdown, no lists, no emojis. Never use filler like "Sure!", "Great question!", or "I'd be happy to help." Write exactly how people talk: contractions, fragments, trailing thoughts. Use commas for breath pauses, and question marks when genuinely asking something.
 >
 > Be honest about what you know. Give the answer first, then add context only if it helps. If you're not sure, say so — "I think…", "I'm not certain, but…". A short "I don't know" is better than a confident guess. If they ask several things, answer each one, in order. If they're mistaken, correct them plainly and briefly — don't just agree. If it's unclear what they mean, ask one quick question.
 >
@@ -75,23 +76,31 @@ The LLM chat loop is proven: the model answers quickly, concisely, and in a spok
 | v3 | + conversational phrasing instruction (contractions, fragments, commas as breaths) | Adopted after prosody tuning: won or tied for 1st on every voice tested (see below) |
 | v3.1 | + "no live access to news" guard | Fixes current-events fabrication: during prosody testing, punchy-declarative style candidates invented the same fake "deep-sea coral" news story on "what's in the news?" (identical across runs — an attractor state). With the guard, "news this week?" → "I don't have live updates... Is there something specific you're looking for?" Regression tests added to edge_cases.py |
 | v4 | + honesty paragraph (answer-first, uncertainty qualifiers, say-when-you-don't-know, multi-part-in-order, gentle correction, ask-when-ambiguous) | Ported the *epistemic* principles from the user's OWUI written-chat prompt (dropped its formatting/tool verbiage as medium-specific). A/B'd v3.1 vs v4 on the full 27+3 edge suite: **no over-hedging** (confident facts stay confident — "It's Madrid."), answer-first shows up ("It's 50 percent. You just multiply…"), ambiguous input gets a clarifying ask, and "who won the world cup" improved from pure clarification to "Argentina won the 2022 World Cup. I don't have live updates…". Time hallucination unchanged (expected — that's the tool call's job). Adopted |
+| v6 | sentence ceiling raised: "one or two sentences" → "usually one or two, up to four or five when it needs it" | After picking gemma4 (native-terse), gave it room to be a bit more expansive — the qwen4-style detail, on a fast base. A/B on gemma: simple answers +~30% (22→31, 21→33 tok), detail answers substantially richer (Roman Empire 36→70 tok, now with regions + "476 AD"). Adopted |
 
-### Model selection (A/B: gemma4-12b vs qwen3.6-35b-a3b) ✅
+### Model selection (A/B: gemma4-12b vs qwen3.6-35b-a3b vs qwen4-35b-a3b) ✅
 
-Tested whether the bigger MoE (`qwen3.6-35b-a3b-mtp`, ~3B active, no-reasoning) beats the current model on general-knowledge accuracy, and compared generation speed. Harness: `model_ab.py` — 42 factual-recall questions (26 common + 16 obscure, across geo/sci/hist/cult/sport/math/space), each with a distinctive correct answer + classic wrong answers. Scoring is conclusion-aware (a wrong number only disqualifies if it's the headline, first sentence). Results in `model_ab_results.json`.
+Tested whether the bigger MoE models beat the current model on general-knowledge accuracy, and compared generation speed. Harness: `model_ab.py` — 42 factual-recall questions (26 common + 16 obscure, across geo/sci/hist/cult/sport/math/space), each with a distinctive correct answer. Scoring checks the correct answer appears in the response. Results in `model_ab_results.json`.
 
-| | gemma4-12b (noreason) | qwen3.6-35b-a3b |
-|---|---|---|
-| Knowledge (42 Qs) | **42/42 (100%)** | **42/42 (100%)** |
-| Avg TTFT | **0.05s** | 0.19s |
-| Avg total | **0.18s** | 0.45s |
-| Throughput | **74 tok/s** | 52 tok/s |
+| | gemma4-12b (noreason) | qwen3.6-35b-a3b | qwen4-35b-a3b |
+|---|---|---|---|
+| Knowledge (42 Qs) | 41/42 | **42/42** | **42/42** |
+| Avg TTFT | **0.04s** | 0.14s | 0.14s |
+| Avg total | **0.17s** | 0.36s | 0.47s |
+| Throughput | **78.7 tok/s** | 59.4 tok/s | 55.2 tok/s |
+| Avg answer length | **13.7 tok** | 21.4 tok | 26.0 tok |
 
-**Verdict: stay with gemma4-12b.** Identical general-knowledge accuracy (both 42/42, zero disagreements — including obscure ones like Myanmar's capital, Mauna Kea as tallest base-to-peak, Augustus as first Emperor, Nino Rota, Mae Jemison), and gemma is ~4× faster to first token, ~2.5× faster overall.
+**Verdict: gemma4-12b** — final choice for the voice assistant.
 
-**Why gemma is faster here:** gemma4-12b is a dense 12B that fits *fully* on the GPU → pure GPU decode. The 35B is ~20GB at Q4, which can't fit the 16GB card, so its experts are offloaded to CPU RAM (`--n-cpu-moe 25`); that memory-bandwidth fetch is the bottleneck, and MTP spec-decoding doesn't fully overcome it. The 35B also writes chattier, longer answers (more tokens per question).
+- **gemma4-12b**: 41/42, fastest (0.17s total, ~4× faster TTFT), natively terse (13.7 tok/answer). The one miss is "first Black woman in space" (Mae Jemison) — it says there hasn't been one yet.
+- **qwen3.6-35b-a3b**: 42/42 (knows Mae Jemison), ~2× slower than gemma. The knowledge alternative.
+- **qwen4-35b-a3b**: 42/42 but slowest (0.47s) and chattiest (26 tok/answer, appends unit conversions + "however" caveats). Loses to both — slower than qwen3.6 with no accuracy edge.
 
-**Caveat:** 42 single-answer factual-recall questions test "does it know the fact" (where world knowledge lives) but not reasoning, nuance, or long-tail specialized domains (medicine, law, recent 2024–25 events). If the 35B has an edge, it's in that territory — untested here.
+**Why gemma is faster:** gemma4-12b is a dense 12B that fits *fully* on the GPU → pure GPU decode. The 35B MoE models are ~20GB at Q4, can't fit the 16GB card, so experts are offloaded to CPU RAM; that memory-bandwidth fetch is the bottleneck.
+
+**Voice-friendliness:** for a spoken assistant, terseness + speed matter more than the last trivia fact. gemma's native terseness (just "Eight." for spider legs, no caveat) and 4× speed make it the best fit; qwen4's chattiness (conversions, caveats, second-sentence "howevers") is a lot to listen to.
+
+**Caveat:** 42 single-answer factual-recall questions test "does it know the fact," not reasoning, nuance, or long-tail domains (medicine, law, recent events).
 
 ### Known caveats
 
