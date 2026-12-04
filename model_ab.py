@@ -23,8 +23,9 @@ import requests
 
 BASE = "http://localhost:8001/v1"
 GEMMA = "gemma4-12b-gguf-noreasoning"
-QWEN = "qwen3.6-35b-a3b-mtp-gguf"
-MODELS = (GEMMA, QWEN)
+QWEN36 = "qwen3.6-35b-a3b-mtp-gguf"
+QWEN4 = "qwen4-35b-a3b-gguf-noreasoning"
+MODELS = (GEMMA, QWEN36, QWEN4)
 
 # Neutral: encourage a direct factual answer, keep it short (voice-realistic).
 SYSTEM = "Answer the question directly and concisely, in one or two sentences. No lists, no markdown, no preamble."
@@ -141,11 +142,11 @@ def stream_once(model: str, question: str, max_retries: int = 5):
 
 
 def correct(answer: str, good, bad) -> bool:
-    import re
+    """Correct if the response states the right answer (any 'good' substring present).
+    'bad' is informational only (classic wrong answers). Robust to chattiness (context
+    that mentions a related/interim term) and to abbreviation periods ('Dr.', 'Mae C.')
+    that fool naive sentence-splitting."""
     a = answer.strip().lower()
-    first = re.split(r"(?<=[.!?])\s+", a, maxsplit=1)[0]
-    if any(b in first for b in bad):
-        return False
     return any(g in a for g in good)
 
 
@@ -173,7 +174,8 @@ def run_model(model: str, warmed: dict) -> list[dict]:
 
 def short_name(m: str) -> str:
     return (m.replace("gemma4-12b-gguf-noreasoning", "gemma4-12b (noreason)")
-             .replace("qwen3.6-35b-a3b-mtp-gguf", "qwen3.6-35b-a3b"))
+             .replace("qwen3.6-35b-a3b-mtp-gguf", "qwen3.6-35b-a3b")
+             .replace("qwen4-35b-a3b-gguf-noreasoning", "qwen4-35b-a3b"))
 
 
 def speed(rs):
@@ -213,24 +215,23 @@ def main():
         ttft, tot, tps = speed([r for r in rows if r["model"] == m])
         print(f"{short_name(m):28}{ttft:11.2f}s{tot:11.2f}s{tps:9.1f}")
 
-    # ---- per-question disagreement matrix (both tiers) ----
-    print("\nDisagreements (G = gemma only right, Q = qwen only right, x = both wrong):")
-    g = {r["q"]: r for r in rows if r["model"] == GEMMA}
-    q = {r["q"]: r for r in rows if r["model"] == QWEN}
+    # ---- per-question disagreements (any number of models) ----
+    print("\nDisagreements (questions where not every model got it right):")
+    by_q = {}
+    for r in rows:
+        by_q.setdefault(r["q"], []).append(r)
     found = False
     for tier, qs in TIER1:
         for cat, question, good, bad in qs:
-            gr, qr = g[question]["correct"], q[question]["correct"]
-            mark = {(True, True): ".", (True, False): "G", (False, True): "Q", (False, False): "x"}[(gr, qr)]
-            if mark != ".":
+            rs = by_q.get(question, [])
+            if rs and not all(r["correct"] for r in rs):
                 found = True
-                print(f"  [{mark}] ({tier}) {question[:66]}")
-                if mark in "Gx":
-                    print(f"        gemma: {g[question]['answer'][:78]}")
-                if mark in "Qx":
-                    print(f"        qwen : {q[question]['answer'][:78]}")
+                print(f"  ({tier}) {question}")
+                for r in rs:
+                    mark = "OK  " if r["correct"] else "MISS"
+                    print(f"    [{mark}] {short_name(r['model']):22} {r['answer'][:66]}")
     if not found:
-        print("  (none — both models agreed on every answer)")
+        print("  (none — all models agreed on every answer)")
     print("\nsaved model_ab_results.json")
 
 
