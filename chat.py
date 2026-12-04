@@ -88,7 +88,12 @@ def main():
                         help="push-to-talk: type ! to speak a message (faster-whisper STT)")
     parser.add_argument("--mic-device", type=int, default=13,
                         help="input device index (default 13 = pipewire default)")
+    parser.add_argument("--model", default="gemma4-12b-gguf-noreasoning",
+                        help="model id at localhost:8001 (default: gemma4-12b-gguf-noreasoning)")
     args = parser.parse_args()
+
+    global MODEL
+    MODEL = args.model
 
     if args.mic:
         import threading
