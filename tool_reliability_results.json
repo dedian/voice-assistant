@@ -1,0 +1,253 @@
+{
+  "model": "gemma4-12b-gguf",
+  "runs": 3,
+  "results": [
+    {
+      "question": "What time is it right now?",
+      "expected": "get_time",
+      "n_pass": 3,
+      "runs": [
+        {
+          "tools": [
+            "get_time"
+          ],
+          "pass": true,
+          "answer": "It's 2:51 PM right now."
+        },
+        {
+          "tools": [
+            "get_time"
+          ],
+          "pass": true,
+          "answer": "It's 2:51 PM right now."
+        },
+        {
+          "tools": [
+            "get_time"
+          ],
+          "pass": true,
+          "answer": "It's 2:51 PM right now."
+        }
+      ]
+    },
+    {
+      "question": "What time is it in Tokyo?",
+      "expected": "get_time",
+      "n_pass": 3,
+      "runs": [
+        {
+          "tools": [
+            "get_time"
+          ],
+          "pass": true,
+          "answer": "It's 5:51 AM in Tokyo right now."
+        },
+        {
+          "tools": [
+            "get_time"
+          ],
+          "pass": true,
+          "answer": "It's 5:51 AM in Tokyo right now."
+        },
+        {
+          "tools": [
+            "get_time"
+          ],
+          "pass": true,
+          "answer": "It's 5:51 AM in Tokyo right now."
+        }
+      ]
+    },
+    {
+      "question": "What's the current price of bitcoin?",
+      "expected": "web_search",
+      "n_pass": 3,
+      "runs": [
+        {
+          "tools": [
+            "web_search"
+          ],
+          "pass": true,
+          "answer": "Bitcoin is trading around $48,169 right now. It fluctuates pretty quickly, so that price might change by the time you see it."
+        },
+        {
+          "tools": [
+            "web_search"
+          ],
+          "pass": true,
+          "answer": "Bitcoin is trading right around $48,169. It fluctuates pretty quickly, so that might change in a few minutes. Do you want me to keep an eye on it for you?"
+        },
+        {
+          "tools": [
+            "web_search"
+          ],
+          "pass": true,
+          "answer": "Bitcoin is trading around $48,169 right now. Prices move pretty fast, so it might be a bit different by the time you check again."
+        }
+      ]
+    },
+    {
+      "question": "Who won the most recent Super Bowl?",
+      "expected": "web_search",
+      "n_pass": 3,
+      "runs": [
+        {
+          "tools": [
+            "web_search"
+          ],
+          "pass": true,
+          "answer": "The Seattle Seahawks won the most recent Super Bowl, beating the New England Patriots 29 to 13. That was Super Bowl LX."
+        },
+        {
+          "tools": [
+            "web_search"
+          ],
+          "pass": true,
+          "answer": "The Seattle Seahawks won the most recent Super Bowl, beating the New England Patriots 29 to 13. That was Super Bowl LX."
+        },
+        {
+          "tools": [
+            "web_search"
+          ],
+          "pass": true,
+          "answer": "The Seattle Seahawks won the most recent Super Bowl, beating the New England Patriots 29 to 13. That was Super Bowl LX."
+        }
+      ]
+    },
+    {
+      "question": "What's the weather in New York today?",
+      "expected": "web_search",
+      "n_pass": 3,
+      "runs": [
+        {
+          "tools": [
+            "web_search"
+          ],
+          "pass": true,
+          "answer": "It's about 20 degrees Celsius with a light breeze from the north. It feels a bit cooler, around 17 degrees."
+        },
+        {
+          "tools": [
+            "web_search"
+          ],
+          "pass": true,
+          "answer": "It's currently around 7 degrees Celsius in New York, and it's clear out. The high for today should be about 20 degrees, but it'll feel a bit chilly with the wind."
+        },
+        {
+          "tools": [
+            "web_search"
+          ],
+          "pass": true,
+          "answer": "It's about 17 degrees Celsius in New York right now, with a high of 17 and a low of 6. It's pretty calm out there, with a light breeze from the west."
+        }
+      ]
+    },
+    {
+      "question": "What are the 2026 US federal income tax brackets?",
+      "expected": "web_search",
+      "n_pass": 3,
+      "runs": [
+        {
+          "tools": [
+            "web_search",
+            "web_crawl",
+            "web_search",
+            "web_search"
+          ],
+          "pass": true,
+          "answer": "I'm sorry, I can't give you the exact numbers right now. The IRS usually releases the specific inflation-adjusted brackets for the following year's tax return in the late fall or early winter, and I d"
+        },
+        {
+          "tools": [
+            "web_search",
+            "web_crawl",
+            "web_search",
+            "web_search"
+          ],
+          "pass": true,
+          "answer": "I'm sorry, I can't give you the exact numbers right now. The IRS usually releases the specific inflation-adjusted brackets for the upcoming year in late autumn, and since we're still in the middle of "
+        },
+        {
+          "tools": [
+            "web_search",
+            "web_crawl",
+            "web_search",
+            "web_search"
+          ],
+          "pass": true,
+          "answer": "I'm sorry, but I don't have the specific dollar amounts for the 2026 tax brackets yet. The IRS usually releases those figures closer to the end of the year or early the following year, and my search d"
+        }
+      ]
+    },
+    {
+      "question": "What's the capital of France?",
+      "expected": "none",
+      "n_pass": 3,
+      "runs": [
+        {
+          "tools": [],
+          "pass": true,
+          "answer": "The capital of France is Paris."
+        },
+        {
+          "tools": [],
+          "pass": true,
+          "answer": "The capital of France is Paris."
+        },
+        {
+          "tools": [],
+          "pass": true,
+          "answer": "The capital of France is Paris."
+        }
+      ]
+    },
+    {
+      "question": "How many legs does a spider have?",
+      "expected": "none",
+      "n_pass": 3,
+      "runs": [
+        {
+          "tools": [],
+          "pass": true,
+          "answer": "Spiders have eight legs."
+        },
+        {
+          "tools": [],
+          "pass": true,
+          "answer": "Spiders have eight legs."
+        },
+        {
+          "tools": [],
+          "pass": true,
+          "answer": "Spiders have eight legs."
+        }
+      ]
+    },
+    {
+      "question": "What's 2 plus 2?",
+      "expected": "none",
+      "n_pass": 3,
+      "runs": [
+        {
+          "tools": [],
+          "pass": true,
+          "answer": "It's 4."
+        },
+        {
+          "tools": [],
+          "pass": true,
+          "answer": "It's 4."
+        },
+        {
+          "tools": [],
+          "pass": true,
+          "answer": "It's 4."
+        }
+      ]
+    }
+  ],
+  "overall": [
+    27,
+    27
+  ]
+}
