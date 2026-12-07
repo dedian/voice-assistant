@@ -10,8 +10,11 @@ To execute a call from the model: dispatch(tool_call) -> result string.
 Tool results are dicts so the LLM can phrase them for speech; raw data is never spoken.
 """
 import json
+import requests
 from datetime import datetime
 from zoneinfo import ZoneInfo
+
+SEARXNG_URL = "http://localhost:8888"
 
 TOOLS = []       # OpenAI-format schema dicts (sent to the API)
 _FUNCS = {}      # name -> python function (used for dispatch)
@@ -75,6 +78,36 @@ def _local_tz():
         return str(datetime.now().astimezone().tzinfo)
     except Exception:
         return "UTC"
+
+
+@tool(
+    "web_search",
+    "Search the web. Use this for current events, recent news, or any fact you're not confident about or that may have changed. Returns the top results with titles and short snippets.",
+    {
+        "type": "object",
+        "properties": {
+            "query": {
+                "type": "string",
+                "description": "A short search query — a few words, like a search-engine query.",
+            }
+        },
+        "required": ["query"],
+    },
+)
+def web_search(query=""):
+    q = (query or "").strip()
+    if not q:
+        return {"query": q, "results": []}
+    r = requests.get(f"{SEARXNG_URL}/search", params={"q": q, "format": "json"}, timeout=15)
+    data = r.json()
+    top = data.get("results", [])[:3]
+    return {
+        "query": q,
+        "results": [
+            {"title": x.get("title", ""), "url": x.get("url", ""), "snippet": x.get("content", "")[:300]}
+            for x in top
+        ],
+    }
 
 
 def dispatch(tool_call):
