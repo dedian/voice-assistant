@@ -1,0 +1,84 @@
+[
+  {
+    "model": "gemma",
+    "q": "What are some notable things from history that happened on December 7th?",
+    "answer": "The most famous one is the attack on Pearl Harbor in 1941, which brought the United States into World War II. There was also a major earthquake in 1985 in Mexico City, and in 1941, the Japanese military also attacked the Philippines.",
+    "corrections": [],
+    "hedges": [],
+    "words": 42,
+    "ttft": 0.05283713340759277,
+    "total": 0.6727356910705566
+  },
+  {
+    "model": "gemma",
+    "q": "Who was the president of the United States in 1923?",
+    "answer": "Warren G. Harding was the president in 1923. He served from 1921 until he died in office.",
+    "corrections": [],
+    "hedges": [],
+    "words": 17,
+    "ttft": 0.053880929946899414,
+    "total": 0.34882354736328125
+  },
+  {
+    "model": "gemma",
+    "q": "What year did the Treaty of Versailles get signed, and why was it significant?",
+    "answer": "It was signed in 1919. It's significant because it officially ended World War I and set the terms for Germany's surrender, which eventually led to a lot of tension in Europe.",
+    "corrections": [],
+    "hedges": [],
+    "words": 31,
+    "ttft": 0.054146528244018555,
+    "total": 0.4954380989074707
+  },
+  {
+    "model": "gemma",
+    "q": "Who was the last Tsar of Russia, and when did he abdicate?",
+    "answer": "The last Tsar was Nicholas II. He abdicated on March 15, 1917.",
+    "corrections": [],
+    "hedges": [],
+    "words": 12,
+    "ttft": 0.05389809608459473,
+    "total": 0.28568005561828613
+  },
+  {
+    "model": "qwen4",
+    "q": "What are some notable things from history that happened on December 7th?",
+    "answer": "December 7th has quite a few notable events in history:\n\nThe biggest one is probably the attack on Pearl Harbor on December 7, 1941, when Japan bombed the U.S. naval base in Hawaii, pulling America into World War II. Roosevelt called it \"a date which will live in infamy.\"\n\nOther things that happened on this day include:\n\n- In 1536, Anne Boleyn was executed (actually, that was May 19th \u2014 let me correct that). Actually, Catherine Howard was beheaded on February 13th. Let me stick to what I'm confident about.\n- The first transatlantic telephone call took place on December 7, 1956, connecting New York and London.\n- In 1941, just hours after Pearl Harbor, the U.S. declared war on Germany and Italy as well.\n- The Battle of the Bulge was underway around this time in December 1944, though that spanned several days.\n\nI'd say Pearl Harbor is by far the most famous event tied to December 7th. Would you like to know more about any of these?",
+    "corrections": [
+      "actually"
+    ],
+    "hedges": [],
+    "words": 169,
+    "ttft": 0.1882610321044922,
+    "total": 3.779038906097412
+  },
+  {
+    "model": "qwen4",
+    "q": "Who was the president of the United States in 1923?",
+    "answer": "Calvin Coolidge. He became president in August 1923 after Warren G. Harding died, and served until March 1929. Before that, Harding had been president at the start of 1923.",
+    "corrections": [],
+    "hedges": [],
+    "words": 29,
+    "ttft": 0.18819499015808105,
+    "total": 0.8858482837677002
+  },
+  {
+    "model": "qwen4",
+    "q": "What year did the Treaty of Versailles get signed, and why was it significant?",
+    "answer": "The Treaty of Versailles was signed in 1919, specifically on June 28th, officially ending World War I. It's significant because it imposed heavy reparations and territorial losses on Germany, which many historians argue created economic hardship and resentment that contributed to the rise of Adolf Hitler and the outbreak of World War II just two decades later.",
+    "corrections": [],
+    "hedges": [],
+    "words": 57,
+    "ttft": 0.18512320518493652,
+    "total": 1.1357090473175049
+  },
+  {
+    "model": "qwen4",
+    "q": "Who was the last Tsar of Russia, and when did he abdicate?",
+    "answer": "The last Tsar of Russia was Nicholas II. He abdicated on March 15, 1917, which corresponds to March 2 in the old Julian calendar that Russia used at the time. He stepped down during the February Revolution, and both he and his family were later executed by the Bolsheviks in 1918.",
+    "corrections": [],
+    "hedges": [],
+    "words": 51,
+    "ttft": 0.1868114471435547,
+    "total": 1.2116258144378662
+  }
+]
