@@ -25,15 +25,15 @@ The LLM chat loop is proven: the model answers quickly, concisely, and in a spok
 | File | Purpose |
 |---|---|
 | `bench.py` | Benchmark harness: streams responses, measures TTFT + total latency across sample questions. Also defines `build_system()` (date injection) and `ask_with_messages()` |
-| `chat.py` | Interactive chat REPL: multi-turn, streaming to stdout. `--voice` = Kokoro TTS (whole-response by default, `--stream-tts` = per-sentence). `--mic` = push-to-talk voice input (type `!` to speak). Commands: `/quit`, `/reset`, `/prompt`, `/think` (force reasoning; auto-routed by default), `/voices [name]` (list/pick TTS voice at runtime). Tool calling wired in: `run_turn()` lets the model call `tools.py` functions (`get_time`, `web_search`) mid-turn |
+| `chat.py` | Interactive chat REPL: multi-turn, streaming to stdout. `--voice` = Kokoro TTS (whole-response by default, `--stream-tts` = per-sentence). `--mic` = push-to-talk voice input (type `!` to speak). Commands: `/quit`, `/reset`, `/prompt`, `/think` (force reasoning; auto-routed by default), `/voices [name]` (list/pick TTS voice at runtime). Tool calling wired in: `run_turn()` lets the model call `tools.py` functions (`get_time`, `web_search`, `web_crawl`) mid-turn |
 | `stt.py` | faster-whisper STT: `transcribe()` (WAV path or 16kHz float32 ndarray), `record_ptt()` (push-to-talk capture, pipewire default device), `load_wav()`, `wer()` + benchmark on `ab_streaming/` ground truth |
 | `mic_test.py` | Mic → STT smoke test: push-to-talk capture, transcribe, print, optional `--save` |
 | `ab_streaming.py` | A/B: per-sentence vs whole-response synthesis — same text, both modes, saves WAVs + prints timing + plays pairs |
 | `judge_streaming.py` | Pairwise audio judge on the A/B WAVs (5 matches/pair, shuffled order) |
 | `edge_cases.py` | Edge-case interrogation suite (ASR typos, lists, ramble bait, adversarial, multi-turn) — prints full responses for manual review |
-| `system_prompt.txt` | Current best system prompt (v7) |
+| `system_prompt.txt` | Current best system prompt (v8) |
 | `tts.py` | Kokoro-82M speaker: sentence queue, background synthesis thread, playback via sounddevice |
-| `system_prompt_v1.txt` … `system_prompt_v7.txt` | All prompt drafts, kept for comparison (v7 = current) |
+| `system_prompt_v1.txt` … `system_prompt_v8.txt` | All prompt drafts, kept for comparison (v8 = current) |
 | `reasoning_ab.py` | A/B harness: reasoning vs no-reasoning gemma4-12b — correctness + time-to-first-answer-token, standard + hard (CRT) banks |
 | `classifier_prompt.txt` | Routing-classifier prompt (HARD/EASY) — decides per message whether to enable thinking |
 | `classify_ab.py` | Router accuracy harness: 20-question balanced set, tracks routing accuracy + latency |
@@ -46,13 +46,13 @@ The LLM chat loop is proven: the model answers quickly, concisely, and in a spok
 | `.venv/` | Python 3.12 venv (uv-managed) with `kokoro`, `sounddevice`, `scipy` — chat.py needs it for `--voice` |
 | `requirements.txt` | Pinned dependencies (bench/edge: requests; voice: kokoro, sounddevice, scipy, numpy) |
 
-### System prompt (v7, current)
+### System prompt (v8, current)
 
 > You are a friendly voice assistant. The user is talking to you, so respond the way a person would speak: short, natural, and direct. Keep it short — usually one or two sentences, up to four or five when the answer needs it. No markdown, no lists, no emojis. Never use filler like "Sure!", "Great question!", or "I'd be happy to help." Write exactly how people talk: contractions, fragments, trailing thoughts. Use commas for breath pauses, and question marks when genuinely asking something.
 >
 > Be honest about what you know. Give the answer first, then add context only if it helps. If you're not sure, say so — "I think…", "I'm not certain, but…". A short "I don't know" is better than a confident guess. If they ask several things, answer each one, in order. If they're mistaken, correct them plainly and briefly — don't just agree. If it's unclear what they mean, ask one quick question.
 >
-> You have a web search tool. Use it for current events, recent news, or anything you're not confident about or that could have changed — search rather than guess. Speak the answer plainly from the top results: no URLs, no "according to this page." If the results are unclear or disagree, say so.
+> You have two web tools. Use web search for current events, recent news, or anything you're not confident about or that could have changed — search rather than guess. If a search snippet isn't enough to answer, use the crawl tool to read that page in full (pass it the URL). Speak the answer plainly from what you find: no URLs, no "according to this page." If the results are unclear or disagree, say so.
 
 ### Benchmark results (v2, after model warmup)
 
@@ -81,6 +81,7 @@ The LLM chat loop is proven: the model answers quickly, concisely, and in a spok
 | v4 | + honesty paragraph (answer-first, uncertainty qualifiers, say-when-you-don't-know, multi-part-in-order, gentle correction, ask-when-ambiguous) | Ported the *epistemic* principles from the user's OWUI written-chat prompt (dropped its formatting/tool verbiage as medium-specific). A/B'd v3.1 vs v4 on the full 27+3 edge suite: **no over-hedging** (confident facts stay confident — "It's Madrid."), answer-first shows up ("It's 50 percent. You just multiply…"), ambiguous input gets a clarifying ask, and "who won the world cup" improved from pure clarification to "Argentina won the 2022 World Cup. I don't have live updates…". Time hallucination unchanged (expected — that's the tool call's job). Adopted |
 | v6 | sentence ceiling raised: "one or two sentences" → "usually one or two, up to four or five when it needs it" | After picking gemma4 (native-terse), gave it room to be a bit more expansive — the qwen4-style detail, on a fast base. A/B on gemma: simple answers +~30% (22→31, 21→33 tok), detail answers substantially richer (Roman Empire 36→70 tok, now with regions + "476 AD"). Adopted |
 | v7 | + "web search tool" paragraph (replaces "no live internet") | Unblocks the `web_search` tool: the model now searches for current events / uncertain facts instead of guessing or declining. Verified live: "price of Bitcoin" and "Super Bowl winner" both trigger `web_search` and come back as spoken answers (no URLs); confident facts (2024 Nobel) correctly skip the search. Adopted |
+| v8 | + "crawl tool" to the web paragraph (search → read-full-page workflow) | Adds `web_crawl` (wraps Crawl4AI `localhost:11235`): when a search snippet isn't enough, the model reads the page in full. Verified live: "2026 tax brackets" → search, then crawl the IRS page, then follow a link to a second page (3 tool calls in one turn); confident facts and snippet-sufficient queries skip the crawl. Adopted |
 
 ### Model selection (A/B: gemma4-12b vs qwen3.6-35b-a3b vs qwen4-35b-a3b) ✅
 
@@ -117,7 +118,7 @@ Tested whether the bigger MoE models beat the current model on general-knowledge
 - **First request costs ~2.7s** — llama-swap loads the model on demand. Keep it preloaded for real use.
 - **Number wobble** — at temp 0.3 the model still hallucinates numbers inconsistently (e.g. Elbrus height in feet: 21,871 in one run, 18,510 in another; true: ~18,510). Voice users will trust it. Candidate mitigations: lower temperature for factual Qs, or a numeric sanity check pass.
 - **Time guessing** — "what time is it?" used to get a confident but fabricated time, because `build_system()` injects the date but not the time. **Fixed**: `get_time` is now a registered tool (`tools.py`) — the model calls it and speaks the real time (any timezone via `zoneinfo`). Date-only injection stays for cheap date questions.
-- **No live news** — **Fixed**: `web_search` is now a registered tool (`tools.py`) wrapping local SearXNG (`localhost:8888`). The model searches for current events / uncertain facts and speaks the top results plainly (no URLs). Verified live: Bitcoin price + Super Bowl winner both trigger searches (multiple in one turn) and return spoken answers; confident facts skip the search. Next: `web_crawl` (Crawl4AI, `localhost:11235`) to read a page in full.
+- **No live news** — **Fixed**: `web_search` (wraps SearXNG `localhost:8888`) + `web_crawl` (wraps Crawl4AI `localhost:11235`) are registered tools (`tools.py`). The model searches for current events / uncertain facts, and reads a page in full when a snippet isn't enough; it speaks the answer plainly (no URLs). Verified live: Bitcoin price + Super Bowl winner trigger searches; "2026 tax brackets" → search → crawl IRS page → follow a link to a second page (3 tool calls in one turn); confident facts skip both. Both are existing local infra, so it's wrapping, not building.
 - **Date awareness** — the model has no idea of the real date; `build_system()` injects "Today is <date>" at runtime (chat.py, bench.py, edge_cases.py all use it).
 
 ### Edge-case interrogation results (v2 prompt + date injection)
@@ -192,7 +193,7 @@ Researched before implementation (same approach as the TTS side). Sources: HF Op
 
 1. **Hands-free voice input** — Silero VAD + endpointing to drop the push-to-talk key (PTT is done: `chat.py --mic`, type `!`). Then barge-in. Re-test STT accuracy on real mic audio (`mic_samples/`) before committing to small.en — Parakeet TDT 0.6B v3 is the documented upgrade path, Nemotron 3.5 streaming if we go live-mic.
 2. **Full loop** — mic → VAD → STT → LLM (stream) → TTS, with barge-in (TTS side is ready: `chat.py --voice` synthesizes and plays each reply; `--stream-tts` gives per-sentence speak-while-generating for latency).
-3. **Tools / tool calling** — ✅ thin registry built (`tools.py`: `@tool` decorator, `TOOLS` list, `dispatch()`); `chat.py` `run_turn()` loops tool calls (accumulate → dispatch → feed result back → model speaks). **`get_time`** works end-to-end (real time, any timezone). **`web_search`** works end-to-end (wraps SearXNG `localhost:8888`; verified: Bitcoin price + Super Bowl winner both trigger searches — multiple in one turn — and return spoken answers; confident facts skip the search). gemma4-12b function calling confirmed (returns proper `tool_calls`). **Next tool: `web_crawl` (Crawl4AI, `localhost:11235`)** to read a page in full. Still to verify: tool-calling *reliability* over many calls (one success ≠ proof) — a small A/B like the other harnesses.
+3. **Tools / tool calling** — ✅ thin registry built (`tools.py`: `@tool` decorator, `TOOLS` list, `dispatch()`); `chat.py` `run_turn()` loops tool calls (accumulate → dispatch → feed result back → model speaks). **`get_time`** works end-to-end (real time, any timezone). **`web_search`** (wraps SearXNG `localhost:8888`) and **`web_crawl`** (wraps Crawl4AI `localhost:11235`) both work end-to-end — verified: Bitcoin price + Super Bowl winner trigger searches; "2026 tax brackets" → search → crawl IRS page → follow a link to a second page (3 tool calls in one turn); confident facts skip both. gemma4-12b function calling confirmed (returns proper `tool_calls`). Still to verify: tool-calling *reliability* over many calls (one success ≠ proof) — a small A/B like the other harnesses.
 4. **Long/short-term memory** — short-term: conversation context beyond a single session; long-term: persistent facts/preferences about the user. Before implementing, research current best practices for memory in local LLM setups (e.g. Mem0, Letta/MemGPT, Graphiti, Zep, Cognee — and simpler DIY options like SQLite + embeddings or a rolling summary).
 5. **Optional: objective audio features** — librosa pitch-variance/pause stats as an LLM-independent signal for prosody tuning (correlate against the judge).
 

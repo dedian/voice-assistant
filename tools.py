@@ -15,6 +15,7 @@ from datetime import datetime
 from zoneinfo import ZoneInfo
 
 SEARXNG_URL = "http://localhost:8888"
+CRAWL4AI_URL = "http://localhost:11235"
 
 TOOLS = []       # OpenAI-format schema dicts (sent to the API)
 _FUNCS = {}      # name -> python function (used for dispatch)
@@ -108,6 +109,30 @@ def web_search(query=""):
             for x in top
         ],
     }
+
+
+@tool(
+    "web_crawl",
+    "Read a web page in full (as markdown). Use this after web_search when a snippet isn't enough to answer — pass the URL to read. Returns the page text (truncated).",
+    {
+        "type": "object",
+        "properties": {
+            "url": {
+                "type": "string",
+                "description": "The full URL to read, e.g. https://example.com/page.",
+            }
+        },
+        "required": ["url"],
+    },
+)
+def web_crawl(url=""):
+    u = (url or "").strip()
+    if not u:
+        return {"url": u, "text": ""}
+    r = requests.post(f"{CRAWL4AI_URL}/md", json={"url": u}, timeout=30)
+    data = r.json()
+    md = data.get("markdown", "") or ""
+    return {"url": u, "text": md[:2500]}
 
 
 def dispatch(tool_call):
