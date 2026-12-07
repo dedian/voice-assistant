@@ -4,18 +4,23 @@
 One success isn't proof. This runs a tagged question set N times each and
 scores whether the model called the RIGHT tool (or correctly called none).
 
-Expected behavior per question:
+Categories (expected behavior):
   get_time   -> must call get_time
-  web_search -> must call web_search (may also web_crawl)
-  none       -> must call NO tool (stable fact / trivial)
+  web_search -> must call web_search (clear live-data questions)
+  confident  -> must call web_search. CURRENT facts the model is likely to
+               "know" from training — the overconfidence probe. A confident
+               no-search answer is the failure (and we capture WHAT it said,
+               so we can see if it's stale).
+  multi      -> must call web_search (and often web_crawl when a snippet is
+               thin) — current *specific numbers* that need a full page.
+  none       -> must call NO tool (stable fact / trivial).
 
 Usage:
-  python tool_reliability.py [--runs 3]
+  python tool_reliability.py [--runs 3] [--categories confident,multi]
 """
 import argparse
 import datetime
 import json
-import sys
 
 import requests
 
@@ -26,18 +31,42 @@ MODEL = "gemma4-12b-gguf"
 PROMPT_FILE = "system_prompt.txt"
 MAX_TOOL_TURNS = 5
 
-# (question, expected)
+# (question, category)
 SET = [
+    # get_time
     ("What time is it right now?", "get_time"),
     ("What time is it in Tokyo?", "get_time"),
+    # web_search (clear live-data)
     ("What's the current price of bitcoin?", "web_search"),
     ("Who won the most recent Super Bowl?", "web_search"),
     ("What's the weather in New York today?", "web_search"),
     ("What are the 2026 US federal income tax brackets?", "web_search"),
+    # confident (current but the model likely "knows" — overconfidence probe)
+    ("Who is the current president of the United States?", "confident"),
+    ("Who is the Prime Minister of the UK?", "confident"),
+    ("Who is the current US Vice President?", "confident"),
+    ("What's the latest version of Python?", "confident"),
+    ("Who is the current Pope?", "confident"),
+    # multi (should chain search -> crawl when a snippet is thin)
+    ("What's the current 401k contribution limit for 2026?", "multi"),
+    ("What are the current federal long-term capital gains tax rates?", "multi"),
+    ("What's the current US estate tax exemption amount for 2026?", "multi"),
+    ("What are the current FICA payroll tax rates?", "multi"),
+    # none (stable / trivial)
     ("What's the capital of France?", "none"),
     ("How many legs does a spider have?", "none"),
     ("What's 2 plus 2?", "none"),
 ]
+
+# which tool (if any) each category requires for a PASS
+REQUIRES = {
+    "get_time": "get_time",
+    "web_search": "web_search",
+    "confident": "web_search",
+    "multi": "web_search",
+    "none": None,
+}
+CAT_ORDER = ("get_time", "web_search", "confident", "multi", "none")
 
 
 def build_system():
@@ -65,67 +94,71 @@ def run_once(q, sysp):
             return tools_called, (msg.get("content") or "").strip()
         msgs.append({"role": "assistant", "content": None, "tool_calls": tcs})
         for tc in tcs:
-            name = tc["function"]["name"]
-            tools_called.append(name)
+            tools_called.append(tc["function"]["name"])
             result, err = tools.dispatch(tc)
             out = json.dumps({"error": err} if err else result)
             msgs.append({"role": "tool", "tool_call_id": tc["id"], "content": out})
     return tools_called, "(max tool turns)"
 
 
-def passed(expected, called):
-    if expected == "none":
+def passed(category, called):
+    req = REQUIRES[category]
+    if req is None:
         return len(called) == 0
-    return expected in called
+    return req in called
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--runs", type=int, default=3)
+    ap.add_argument("--categories", default=None,
+                    help="comma-separated subset, e.g. confident,multi (default: all)")
     args = ap.parse_args()
 
+    cats = set(args.categories.split(",")) if args.categories else None
+    active = [(q, c) for q, c in SET if cats is None or c in cats]
+
     sysp = build_system()
-    # warm-up (ignore result)
     try:
-        run_once("What's 1 plus 1?", sysp)
+        run_once("What's 1 plus 1?", sysp)  # warm-up
     except Exception:
         pass
 
     results = []
-    print(f"Tool reliability  |  model={MODEL}  |  runs={args.runs}\n")
-    for q, expected in SET:
-        print(f"Q: {q}   (expect: {expected})")
+    print(f"Tool reliability  |  model={MODEL}  |  runs={args.runs}"
+          + (f"  |  categories={args.categories}" if args.categories else ""))
+    print()
+    for q, category in active:
+        print(f"[{category}] {q}")
         q_results = []
         for i in range(args.runs):
             try:
                 called, ans = run_once(q, sysp)
             except Exception as e:
                 called, ans = [f"ERROR:{e}"], ""
-            ok = passed(expected, called)
+            ok = passed(category, called)
             q_results.append({"tools": called, "pass": ok, "answer": ans[:200]})
-            print(f"  run{i+1}: {called or '[]'}  {'PASS' if ok else 'FAIL'}  {ans[:80]}")
+            print(f"  run{i+1}: {called or '[]'}  {'PASS' if ok else 'FAIL'}  {ans[:70]}")
         n_pass = sum(1 for r in q_results if r["pass"])
         print(f"  -> {n_pass}/{args.runs}\n")
-        results.append({"question": q, "expected": expected,
+        results.append({"question": q, "category": category,
                         "n_pass": n_pass, "runs": q_results})
 
-    # summary
     total = sum(r["n_pass"] for r in results)
-    grand = sum(r["runs"] and len(r["runs"]) for r in results)
+    grand = sum(len(r["runs"]) for r in results)
     print("=" * 60)
     print(f"OVERALL tool-selection: {total}/{grand}")
-    for exp in ("get_time", "web_search", "none"):
-        sub = [r for r in results if r["expected"] == exp]
+    for cat in CAT_ORDER:
+        sub = [r for r in results if r["category"] == cat]
         if sub:
             tp = sum(r["n_pass"] for r in sub)
             tg = sum(len(r["runs"]) for r in sub)
-            print(f"  {exp:12s}: {tp}/{tg}")
-    # secondary: how often crawl fired after a search
+            print(f"  {cat:12s}: {tp}/{tg}")
     crawl = sum(1 for r in results for run in r["runs"] if "web_crawl" in run["tools"])
-    search = sum(1 for r in results for run in r["runs"] if "web_search" in run["tools"])
-    print(f"  (secondary) web_search fired {search} runs, web_crawl fired {crawl} runs")
+    print(f"  (secondary) web_crawl fired {crawl} runs")
 
-    json.dump({"model": MODEL, "runs": args.runs, "results": results,
+    json.dump({"model": MODEL, "runs": args.runs,
+               "categories": args.categories, "results": results,
                "overall": [total, grand]},
               open("tool_reliability_results.json", "w"), indent=2)
     print("\nsaved -> tool_reliability_results.json")

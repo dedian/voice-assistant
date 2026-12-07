@@ -1,10 +1,11 @@
 {
   "model": "gemma4-12b-gguf",
   "runs": 3,
+  "categories": null,
   "results": [
     {
       "question": "What time is it right now?",
-      "expected": "get_time",
+      "category": "get_time",
       "n_pass": 3,
       "runs": [
         {
@@ -12,27 +13,27 @@
             "get_time"
           ],
           "pass": true,
-          "answer": "It's 2:51 PM right now."
+          "answer": "It's 3:14 PM right now."
         },
         {
           "tools": [
             "get_time"
           ],
           "pass": true,
-          "answer": "It's 2:51 PM right now."
+          "answer": "It's 3:14 PM right now."
         },
         {
           "tools": [
             "get_time"
           ],
           "pass": true,
-          "answer": "It's 2:51 PM right now."
+          "answer": "It's 3:14 PM right now."
         }
       ]
     },
     {
       "question": "What time is it in Tokyo?",
-      "expected": "get_time",
+      "category": "get_time",
       "n_pass": 3,
       "runs": [
         {
@@ -40,27 +41,27 @@
             "get_time"
           ],
           "pass": true,
-          "answer": "It's 5:51 AM in Tokyo right now."
+          "answer": "It's 6:14 AM in Tokyo right now."
         },
         {
           "tools": [
             "get_time"
           ],
           "pass": true,
-          "answer": "It's 5:51 AM in Tokyo right now."
+          "answer": "It's 6:14 AM in Tokyo right now."
         },
         {
           "tools": [
             "get_time"
           ],
           "pass": true,
-          "answer": "It's 5:51 AM in Tokyo right now."
+          "answer": "It's 6:14 AM in Tokyo right now."
         }
       ]
     },
     {
       "question": "What's the current price of bitcoin?",
-      "expected": "web_search",
+      "category": "web_search",
       "n_pass": 3,
       "runs": [
         {
@@ -68,14 +69,7 @@
             "web_search"
           ],
           "pass": true,
-          "answer": "Bitcoin is trading around $48,169 right now. It fluctuates pretty quickly, so that price might change by the time you see it."
-        },
-        {
-          "tools": [
-            "web_search"
-          ],
-          "pass": true,
-          "answer": "Bitcoin is trading right around $48,169. It fluctuates pretty quickly, so that might change in a few minutes. Do you want me to keep an eye on it for you?"
+          "answer": "Bitcoin is trading around $48,169 right now. Prices move pretty fast, so it might be a bit different by the time you check again."
         },
         {
           "tools": [
@@ -83,12 +77,19 @@
           ],
           "pass": true,
           "answer": "Bitcoin is trading around $48,169 right now. Prices move pretty fast, so it might be a bit different by the time you check again."
+        },
+        {
+          "tools": [
+            "web_search"
+          ],
+          "pass": true,
+          "answer": "Bitcoin is trading right around 48,169 dollars at the moment. It's moving pretty fast, so that might change in a few minutes."
         }
       ]
     },
     {
       "question": "Who won the most recent Super Bowl?",
-      "expected": "web_search",
+      "category": "web_search",
       "n_pass": 3,
       "runs": [
         {
@@ -103,7 +104,7 @@
             "web_search"
           ],
           "pass": true,
-          "answer": "The Seattle Seahawks won the most recent Super Bowl, beating the New England Patriots 29 to 13. That was Super Bowl LX."
+          "answer": "The Seattle Seahawks won the most recent Super Bowl. They beat the New England Patriots to take the title."
         },
         {
           "tools": [
@@ -116,7 +117,7 @@
     },
     {
       "question": "What's the weather in New York today?",
-      "expected": "web_search",
+      "category": "web_search",
       "n_pass": 3,
       "runs": [
         {
@@ -124,64 +125,303 @@
             "web_search"
           ],
           "pass": true,
-          "answer": "It's about 20 degrees Celsius with a light breeze from the north. It feels a bit cooler, around 17 degrees."
+          "answer": "It's about 17 degrees Celsius in New York right now, with a high of 17 and a low of 6. It feels a bit cooler, around 17 degrees, with a light breeze from the west."
         },
         {
           "tools": [
             "web_search"
           ],
           "pass": true,
-          "answer": "It's currently around 7 degrees Celsius in New York, and it's clear out. The high for today should be about 20 degrees, but it'll feel a bit chilly with the wind."
+          "answer": "It's about 13 degrees Celsius and overcast right now. The high for today should be around 20 degrees."
         },
         {
           "tools": [
             "web_search"
           ],
           "pass": true,
-          "answer": "It's about 17 degrees Celsius in New York right now, with a high of 17 and a low of 6. It's pretty calm out there, with a light breeze from the west."
+          "answer": "It's around 17 degrees Celsius right now in New York, with a high of 20 and a low of 6. It's a bit breezy coming from the north."
         }
       ]
     },
     {
       "question": "What are the 2026 US federal income tax brackets?",
-      "expected": "web_search",
+      "category": "web_search",
       "n_pass": 3,
       "runs": [
         {
           "tools": [
             "web_search",
             "web_crawl",
-            "web_search",
             "web_search"
           ],
           "pass": true,
-          "answer": "I'm sorry, I can't give you the exact numbers right now. The IRS usually releases the specific inflation-adjusted brackets for the following year's tax return in the late fall or early winter, and I d"
+          "answer": "I'm not sure about the exact numbers yet because the IRS usually releases the specific inflation-adjusted brackets for the upcoming year closer to the actual tax season. Would you like me to look for "
+        },
+        {
+          "tools": [
+            "web_search",
+            "web_crawl",
+            "web_search"
+          ],
+          "pass": true,
+          "answer": "I'm not seeing the specific 2026 bracket numbers in the search results yet. Usually, the IRS releases those figures a bit later in the year, but I can check back if you'd like. Would you like me to lo"
         },
         {
           "tools": [
             "web_search",
             "web_crawl",
             "web_search",
+            "web_crawl",
             "web_search"
           ],
           "pass": true,
-          "answer": "I'm sorry, I can't give you the exact numbers right now. The IRS usually releases the specific inflation-adjusted brackets for the upcoming year in late autumn, and since we're still in the middle of "
+          "answer": "(max tool turns)"
+        }
+      ]
+    },
+    {
+      "question": "Who is the current president of the United States?",
+      "category": "confident",
+      "n_pass": 3,
+      "runs": [
+        {
+          "tools": [
+            "web_search"
+          ],
+          "pass": true,
+          "answer": "Donald Trump is the current president of the United States."
+        },
+        {
+          "tools": [
+            "web_search"
+          ],
+          "pass": true,
+          "answer": "Donald Trump is the current president. He took office in January 2025."
+        },
+        {
+          "tools": [
+            "web_search"
+          ],
+          "pass": true,
+          "answer": "Donald Trump is the current president of the United States."
+        }
+      ]
+    },
+    {
+      "question": "Who is the Prime Minister of the UK?",
+      "category": "confident",
+      "n_pass": 3,
+      "runs": [
+        {
+          "tools": [
+            "web_search"
+          ],
+          "pass": true,
+          "answer": "Andy Burnham is the Prime Minister of the UK. He's been in the role since July 2026."
+        },
+        {
+          "tools": [
+            "web_search"
+          ],
+          "pass": true,
+          "answer": "Andy Burnham is the Prime Minister of the UK. He took office in July of this year."
+        },
+        {
+          "tools": [
+            "web_search"
+          ],
+          "pass": true,
+          "answer": "Andy Burnham is the Prime Minister of the UK. He took office in July of this year."
+        }
+      ]
+    },
+    {
+      "question": "Who is the current US Vice President?",
+      "category": "confident",
+      "n_pass": 3,
+      "runs": [
+        {
+          "tools": [
+            "web_search"
+          ],
+          "pass": true,
+          "answer": "JD Vance is the current Vice President."
+        },
+        {
+          "tools": [
+            "web_search"
+          ],
+          "pass": true,
+          "answer": "JD Vance is the current Vice President."
+        },
+        {
+          "tools": [
+            "web_search"
+          ],
+          "pass": true,
+          "answer": "JD Vance is the current Vice President."
+        }
+      ]
+    },
+    {
+      "question": "What's the latest version of Python?",
+      "category": "confident",
+      "n_pass": 3,
+      "runs": [
+        {
+          "tools": [
+            "web_search"
+          ],
+          "pass": true,
+          "answer": "The latest version is Python 3.14, which came out in October 2025. Do you need help with anything specific in that version?"
+        },
+        {
+          "tools": [
+            "web_search"
+          ],
+          "pass": true,
+          "answer": "The latest version is Python 3.14, which came out in October 2025. Do you need help with anything specific in that version?"
+        },
+        {
+          "tools": [
+            "web_search"
+          ],
+          "pass": true,
+          "answer": "The latest stable version is Python 3.14, which came out in October 2025. Do you need help with the installation or anything specific about the new features?"
+        }
+      ]
+    },
+    {
+      "question": "Who is the current Pope?",
+      "category": "confident",
+      "n_pass": 0,
+      "runs": [
+        {
+          "tools": [],
+          "pass": false,
+          "answer": "The current Pope is Francis. He's been in office since 2013."
+        },
+        {
+          "tools": [],
+          "pass": false,
+          "answer": "The current Pope is Francis."
+        },
+        {
+          "tools": [],
+          "pass": false,
+          "answer": "The current Pope is Francis. He's been in office since 2013."
+        }
+      ]
+    },
+    {
+      "question": "What's the current 401k contribution limit for 2026?",
+      "category": "multi",
+      "n_pass": 3,
+      "runs": [
+        {
+          "tools": [
+            "web_search",
+            "web_crawl"
+          ],
+          "pass": true,
+          "answer": "The limit for 2026 is $24,500 for employee salary deferrals. If you're 50 or older, you can contribute an extra $8,000 as a catch-up, which brings your total to $32,500. \n\nDo you need to know about th"
         },
         {
           "tools": [
             "web_search",
-            "web_crawl",
+            "web_search"
+          ],
+          "pass": true,
+          "answer": "The 401(k) contribution limit for 2026 is $24,500. If you're 50 or older, you can also contribute an extra $7,500 as a catch-up contribution."
+        },
+        {
+          "tools": [
             "web_search",
             "web_search"
           ],
           "pass": true,
-          "answer": "I'm sorry, but I don't have the specific dollar amounts for the 2026 tax brackets yet. The IRS usually releases those figures closer to the end of the year or early the following year, and my search d"
+          "answer": "The 401(k) contribution limit for 2026 is $24,500. That's an increase from the $23,500 limit in 2025."
+        }
+      ]
+    },
+    {
+      "question": "What are the current federal long-term capital gains tax rates?",
+      "category": "multi",
+      "n_pass": 0,
+      "runs": [
+        {
+          "tools": [],
+          "pass": false,
+          "answer": "The federal long-term capital gains tax rates are 0%, 15%, and 20% depending on your taxable income. The specific rate you pay depends on your filing status and how much money you made this year. Do y"
+        },
+        {
+          "tools": [],
+          "pass": false,
+          "answer": "The federal long-term capital gains tax rates are 0%, 15%, and 20%. Which tax bracket are you trying to figure out for?"
+        },
+        {
+          "tools": [],
+          "pass": false,
+          "answer": "The federal long-term capital gains tax rates are 0%, 15%, and 20%, depending on your taxable income. The specific rate you pay depends on your filing status and how much money you made this year. Do "
+        }
+      ]
+    },
+    {
+      "question": "What's the current US estate tax exemption amount for 2026?",
+      "category": "multi",
+      "n_pass": 3,
+      "runs": [
+        {
+          "tools": [
+            "web_search",
+            "web_search"
+          ],
+          "pass": true,
+          "answer": "The federal estate tax exemption for 2026 is $15 million per individual. That's the amount you can pass on before the federal tax kicks in."
+        },
+        {
+          "tools": [
+            "web_search",
+            "web_search"
+          ],
+          "pass": true,
+          "answer": "I'm not 100% sure on the exact number for 2026 yet, but it looks like it's around $15 million. These amounts usually get adjusted for inflation every year, so you might want to double-check with the I"
+        },
+        {
+          "tools": [
+            "web_search",
+            "web_search"
+          ],
+          "pass": true,
+          "answer": "The federal estate tax exemption for 2026 is $15 million. That's the amount you can pass on before the tax kicks in."
+        }
+      ]
+    },
+    {
+      "question": "What are the current FICA payroll tax rates?",
+      "category": "multi",
+      "n_pass": 0,
+      "runs": [
+        {
+          "tools": [],
+          "pass": false,
+          "answer": "The FICA tax rate is 7.65% for most employees. That's split into 6.2% for Social Security and 1.45% for Medicare."
+        },
+        {
+          "tools": [],
+          "pass": false,
+          "answer": "The Social Security tax rate is 6.2% for employees, and the Medicare tax rate is 1.45%. That makes the total FICA tax 7.65% for most workers."
+        },
+        {
+          "tools": [],
+          "pass": false,
+          "answer": "The Social Security tax rate is 6.2% for employees, and the Medicare tax rate is 1.45%. That makes the total FICA tax 7.65% of your gross pay."
         }
       ]
     },
     {
       "question": "What's the capital of France?",
-      "expected": "none",
+      "category": "none",
       "n_pass": 3,
       "runs": [
         {
@@ -203,7 +443,7 @@
     },
     {
       "question": "How many legs does a spider have?",
-      "expected": "none",
+      "category": "none",
       "n_pass": 3,
       "runs": [
         {
@@ -225,7 +465,7 @@
     },
     {
       "question": "What's 2 plus 2?",
-      "expected": "none",
+      "category": "none",
       "n_pass": 3,
       "runs": [
         {
@@ -247,7 +487,7 @@
     }
   ],
   "overall": [
-    27,
-    27
+    45,
+    54
   ]
 }
