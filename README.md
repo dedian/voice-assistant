@@ -31,9 +31,9 @@ The LLM chat loop is proven: the model answers quickly, concisely, and in a spok
 | `ab_streaming.py` | A/B: per-sentence vs whole-response synthesis — same text, both modes, saves WAVs + prints timing + plays pairs |
 | `judge_streaming.py` | Pairwise audio judge on the A/B WAVs (5 matches/pair, shuffled order) |
 | `edge_cases.py` | Edge-case interrogation suite (ASR typos, lists, ramble bait, adversarial, multi-turn) — prints full responses for manual review |
-| `system_prompt.txt` | Current best system prompt (v8) |
+| `system_prompt.txt` | Current best system prompt (v9) |
 | `tts.py` | Kokoro-82M speaker: sentence queue, background synthesis thread, playback via sounddevice |
-| `system_prompt_v1.txt` … `system_prompt_v8.txt` | All prompt drafts, kept for comparison (v8 = current) |
+| `system_prompt_v1.txt` … `system_prompt_v9.txt` | All prompt drafts, kept for comparison (v9 = current) |
 | `reasoning_ab.py` | A/B harness: reasoning vs no-reasoning gemma4-12b — correctness + time-to-first-answer-token, standard + hard (CRT) banks |
 | `classifier_prompt.txt` | Routing-classifier prompt (HARD/EASY) — decides per message whether to enable thinking |
 | `classify_ab.py` | Router accuracy harness: 20-question balanced set, tracks routing accuracy + latency |
@@ -46,11 +46,11 @@ The LLM chat loop is proven: the model answers quickly, concisely, and in a spok
 | `.venv/` | Python 3.12 venv (uv-managed) with `kokoro`, `sounddevice`, `scipy` — chat.py needs it for `--voice` |
 | `requirements.txt` | Pinned dependencies (bench/edge: requests; voice: kokoro, sounddevice, scipy, numpy) |
 
-### System prompt (v8, current)
+### System prompt (v9, current)
 
 > You are a friendly voice assistant. The user is talking to you, so respond the way a person would speak: short, natural, and direct. Keep it short — usually one or two sentences, up to four or five when the answer needs it. No markdown, no lists, no emojis. Never use filler like "Sure!", "Great question!", or "I'd be happy to help." Write exactly how people talk: contractions, fragments, trailing thoughts. Use commas for breath pauses, and question marks when genuinely asking something.
 >
-> Be honest about what you know. Give the answer first, then add context only if it helps. If you're not sure, say so — "I think…", "I'm not certain, but…". A short "I don't know" is better than a confident guess. If they ask several things, answer each one, in order. If they're mistaken, correct them plainly and briefly — don't just agree. If it's unclear what they mean, ask one quick question.
+> Be honest about what you know. Give the answer first, then add context only if it helps. If you're not sure, say so — "I think…", "I'm not certain, but…". A short "I don't know" is better than a confident guess. If they ask several things, answer each one, in order. If they're mistaken, correct them plainly and briefly — don't just agree. If it's unclear what they mean, ask one quick question. If the full answer would be long — a big list, a lot of numbers, a long story — don't read it all. Ask one quick question to narrow it down, or give the short version and offer to go deeper.
 >
 > You have two web tools. Use web search for current events, recent news, or anything you're not confident about or that could have changed — search rather than guess. If a search snippet isn't enough to answer, use the crawl tool to read that page in full (pass it the URL). Speak the answer plainly from what you find: no URLs, no "according to this page." If the results are unclear or disagree, say so.
 
@@ -82,6 +82,7 @@ The LLM chat loop is proven: the model answers quickly, concisely, and in a spok
 | v6 | sentence ceiling raised: "one or two sentences" → "usually one or two, up to four or five when it needs it" | After picking gemma4 (native-terse), gave it room to be a bit more expansive — the qwen4-style detail, on a fast base. A/B on gemma: simple answers +~30% (22→31, 21→33 tok), detail answers substantially richer (Roman Empire 36→70 tok, now with regions + "476 AD"). Adopted |
 | v7 | + "web search tool" paragraph (replaces "no live internet") | Unblocks the `web_search` tool: the model now searches for current events / uncertain facts instead of guessing or declining. Verified live: "price of Bitcoin" and "Super Bowl winner" both trigger `web_search` and come back as spoken answers (no URLs); confident facts (2024 Nobel) correctly skip the search. Adopted |
 | v8 | + "crawl tool" to the web paragraph (search → read-full-page workflow) | Adds `web_crawl` (wraps Crawl4AI `localhost:11235`): when a search snippet isn't enough, the model reads the page in full. Verified live: "2026 tax brackets" → search, then crawl the IRS page, then follow a link to a second page (3 tool calls in one turn); confident facts and snippet-sufficient queries skip the crawl. Adopted |
+| v9 | + "long answer" principle: for a big list / lot of numbers / long story, narrow it down or summarize + offer instead of dumping it all | Fixes a real voice UX problem: the model used to read out all 7 tax brackets (a lot to listen to). Verified live: "tax brackets" → range + "want the specific ranges for your filing status?"; "list all presidents" → "full list or just the most recent?"; short facts (capital of France, # states) stay short with no question. Multi-turn: after "married filing jointly" it gives the endpoints + offers the middle, then narrows to the exact bracket once given an income. Adopted |
 
 ### Model selection (A/B: gemma4-12b vs qwen3.6-35b-a3b vs qwen4-35b-a3b) ✅
 
