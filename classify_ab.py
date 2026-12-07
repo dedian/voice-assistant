@@ -45,14 +45,21 @@ HARD = [
 
 
 def classify(q):
+    """Returns (route, phrase) — same logic as chat.py's classify()."""
     body = {"model": MODEL,
             "messages": [{"role": "system", "content": PROMPT},
                           {"role": "user", "content": q}],
             "stream": False, "chat_template_kwargs": {"enable_thinking": False},
-            "max_tokens": 5}
+            "max_tokens": 40}
     r = requests.post(f"{BASE}/chat/completions", json=body, timeout=15)
-    out = (r.json()["choices"][0]["message"]["content"] or "").upper()
-    return "HARD" if "HARD" in out else "EASY"
+    out = r.json()["choices"][0]["message"]["content"] or ""
+    lines = [ln.strip() for ln in out.strip().splitlines() if ln.strip()]
+    if not lines or "HARD" not in lines[0].upper():
+        return "EASY", None
+    phrase = lines[1] if len(lines) > 1 else None
+    if phrase and len(phrase.split()) > 10:  # same guard as chat.py
+        phrase = None
+    return "HARD", phrase
 
 
 def main():
@@ -61,9 +68,10 @@ def main():
     rows = []
     for q, exp in [(q, "EASY") for q in EASY] + [(q, "HARD") for q in HARD]:
         t0 = time.time()
-        pred = classify(q)
+        pred, phrase = classify(q)
         dt = time.time() - t0
-        rows.append({"q": q, "expected": exp, "pred": pred, "ok": pred == exp, "lat": round(dt, 3)})
+        rows.append({"q": q, "expected": exp, "pred": pred, "phrase": phrase,
+                     "ok": pred == exp, "lat": round(dt, 3)})
     n_ok = sum(r["ok"] for r in rows)
     n = len(rows)
     easy_ok = sum(r["ok"] for r in rows if r["expected"] == "EASY")
@@ -71,10 +79,11 @@ def main():
     lats = [r["lat"] for r in rows]
 
     print(f"Router accuracy: {n_ok}/{n} ({n_ok / n:.0%})\n")
-    print(f"{'':<3}{'EXP':<6}{'PRED':<6}{'LAT':>7}  Q")
+    print(f"{'':<3}{'EXP':<6}{'PRED':<6}{'LAT':>7}  Q  (phrase for HARD)")
     for r in rows:
         mark = "  " if r["ok"] else "✗ "
-        print(f"{mark}{r['expected']:<6}{r['pred']:<6}{r['lat']:>7.3f}  {r['q']}")
+        phrase = f"   → {r['phrase']}" if r["phrase"] else ""
+        print(f"{mark}{r['expected']:<6}{r['pred']:<6}{r['lat']:>7.3f}  {r['q']}{phrase}")
     print(f"\nEASY routed right: {easy_ok}/{len(EASY)}   (false-HARD = over-think, the safe error)")
     print(f"HARD routed right: {hard_ok}/{len(HARD)}   (false-EASY = under-think, the costly error)")
     print(f"Latency: avg {sum(lats) / len(lats):.3f}s, max {max(lats):.3f}s")

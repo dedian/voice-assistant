@@ -1,148 +1,168 @@
 {
-  "n_ok": 20,
+  "n_ok": 19,
   "n": 20,
-  "easy_ok": 10,
+  "easy_ok": 9,
   "hard_ok": 10,
   "rows": [
     {
       "q": "What is 2 plus 2?",
       "expected": "EASY",
       "pred": "EASY",
+      "phrase": null,
       "ok": true,
-      "lat": 0.068
+      "lat": 0.075
     },
     {
       "q": "What's the capital of France?",
       "expected": "EASY",
       "pred": "EASY",
+      "phrase": null,
       "ok": true,
-      "lat": 0.066
+      "lat": 0.074
     },
     {
       "q": "How many minutes are in a day?",
       "expected": "EASY",
-      "pred": "EASY",
-      "ok": true,
-      "lat": 0.066
+      "pred": "HARD",
+      "phrase": "Let me do that conversion.",
+      "ok": false,
+      "lat": 0.139
     },
     {
       "q": "What color is the sky on a clear day?",
       "expected": "EASY",
       "pred": "EASY",
+      "phrase": null,
       "ok": true,
-      "lat": 0.067
+      "lat": 0.077
     },
     {
       "q": "What's 10 divided by 2?",
       "expected": "EASY",
       "pred": "EASY",
+      "phrase": null,
       "ok": true,
-      "lat": 0.067
+      "lat": 0.075
     },
     {
       "q": "Who wrote Hamlet?",
       "expected": "EASY",
       "pred": "EASY",
+      "phrase": null,
       "ok": true,
-      "lat": 0.066
+      "lat": 0.074
     },
     {
       "q": "What's the boiling point of water in Celsius?",
       "expected": "EASY",
       "pred": "EASY",
+      "phrase": null,
       "ok": true,
-      "lat": 0.067
+      "lat": 0.075
     },
     {
       "q": "How many legs does a spider have?",
       "expected": "EASY",
       "pred": "EASY",
+      "phrase": null,
       "ok": true,
-      "lat": 0.066
+      "lat": 0.074
     },
     {
       "q": "What's 7 times 3?",
       "expected": "EASY",
       "pred": "EASY",
+      "phrase": null,
       "ok": true,
-      "lat": 0.066
+      "lat": 0.075
     },
     {
       "q": "Is the moon a planet?",
       "expected": "EASY",
       "pred": "EASY",
+      "phrase": null,
       "ok": true,
-      "lat": 0.065
+      "lat": 0.075
     },
     {
       "q": "What is 15 times 4 plus 20, divided by 10?",
       "expected": "HARD",
       "pred": "HARD",
+      "phrase": "Let me work through that math.",
       "ok": true,
-      "lat": 0.056
+      "lat": 0.151
     },
     {
       "q": "If I invest $50,000 at 7% annual return for 10 years, how much do I have?",
       "expected": "HARD",
       "pred": "HARD",
+      "phrase": "Let me work through that math.",
       "ok": true,
-      "lat": 0.059
+      "lat": 0.156
     },
     {
       "q": "A 20% discount on a $45 item, then 8% tax \u2014 what's the final price?",
       "expected": "HARD",
       "pred": "HARD",
+      "phrase": "Let me work through that math.",
       "ok": true,
-      "lat": 0.058
+      "lat": 0.155
     },
     {
       "q": "How many seconds are in a week?",
       "expected": "HARD",
       "pred": "HARD",
+      "phrase": "Let me do that conversion.",
       "ok": true,
-      "lat": 0.055
+      "lat": 0.139
     },
     {
       "q": "If a car goes 60 mph for 2.5 hours, how far does it travel?",
       "expected": "HARD",
       "pred": "HARD",
+      "phrase": "Let me work through that math.",
       "ok": true,
-      "lat": 0.058
+      "lat": 0.151
     },
     {
       "q": "A pipe fills a pool in 3 hours, a drain empties it in 5 hours. How long to fill with both open?",
       "expected": "HARD",
       "pred": "HARD",
+      "phrase": "Let me work through that math.",
       "ok": true,
-      "lat": 0.059
+      "lat": 0.155
     },
     {
       "q": "Convert 3 kilometers to miles.",
       "expected": "HARD",
       "pred": "HARD",
+      "phrase": "Let me do that conversion.",
       "ok": true,
-      "lat": 0.055
+      "lat": 0.141
     },
     {
       "q": "If 3 workers build 3 widgets in 3 minutes, how long for 100 workers to build 100 widgets?",
       "expected": "HARD",
       "pred": "HARD",
+      "phrase": "Let me think the steps through.",
       "ok": true,
-      "lat": 0.059
+      "lat": 0.157
     },
     {
       "q": "What's 17 times 23, plus 5 times 6?",
       "expected": "HARD",
       "pred": "HARD",
+      "phrase": "Let me work through that math.",
       "ok": true,
-      "lat": 0.057
+      "lat": 0.152
     },
     {
       "q": "If a shirt is $80 and it's 25% off, then there's a 10% coupon, what do I pay?",
       "expected": "HARD",
       "pred": "HARD",
+      "phrase": "Let me work through that math.",
       "ok": true,
-      "lat": 0.06
+      "lat": 0.157
     }
   ]
 }
