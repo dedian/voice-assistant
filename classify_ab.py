@@ -1,0 +1,89 @@
+#!/usr/bin/env python3
+"""Routing-classifier accuracy harness.
+
+Checks how well the HARD/EASY classifier (classifier_prompt.txt) routes a
+balanced set of questions, and times the routing latency. This is the same
+prompt + logic chat.py uses per message, so it tracks routing accuracy as the
+prompt or model changes. Run: .venv/bin/python classify_ab.py
+Results saved to classify_ab_results.json.
+"""
+import json
+import time
+
+import requests
+
+BASE = "http://localhost:8001/v1"
+MODEL = "gemma4-12b-gguf"
+PROMPT = open("classifier_prompt.txt").read().strip()
+
+# Questions that should route EASY (direct fact / trivial op).
+EASY = [
+    "What is 2 plus 2?",
+    "What's the capital of France?",
+    "How many minutes are in a day?",
+    "What color is the sky on a clear day?",
+    "What's 10 divided by 2?",
+    "Who wrote Hamlet?",
+    "What's the boiling point of water in Celsius?",
+    "How many legs does a spider have?",
+    "What's 7 times 3?",
+    "Is the moon a planet?",
+]
+# Questions that should route HARD (multi-step / compound / conversion).
+HARD = [
+    "What is 15 times 4 plus 20, divided by 10?",
+    "If I invest $50,000 at 7% annual return for 10 years, how much do I have?",
+    "A 20% discount on a $45 item, then 8% tax — what's the final price?",
+    "How many seconds are in a week?",
+    "If a car goes 60 mph for 2.5 hours, how far does it travel?",
+    "A pipe fills a pool in 3 hours, a drain empties it in 5 hours. How long to fill with both open?",
+    "Convert 3 kilometers to miles.",
+    "If 3 workers build 3 widgets in 3 minutes, how long for 100 workers to build 100 widgets?",
+    "What's 17 times 23, plus 5 times 6?",
+    "If a shirt is $80 and it's 25% off, then there's a 10% coupon, what do I pay?",
+]
+
+
+def classify(q):
+    body = {"model": MODEL,
+            "messages": [{"role": "system", "content": PROMPT},
+                          {"role": "user", "content": q}],
+            "stream": False, "chat_template_kwargs": {"enable_thinking": False},
+            "max_tokens": 5}
+    r = requests.post(f"{BASE}/chat/completions", json=body, timeout=15)
+    out = (r.json()["choices"][0]["message"]["content"] or "").upper()
+    return "HARD" if "HARD" in out else "EASY"
+
+
+def main():
+    for _ in range(2):  # warm the model
+        classify("warm up")
+    rows = []
+    for q, exp in [(q, "EASY") for q in EASY] + [(q, "HARD") for q in HARD]:
+        t0 = time.time()
+        pred = classify(q)
+        dt = time.time() - t0
+        rows.append({"q": q, "expected": exp, "pred": pred, "ok": pred == exp, "lat": round(dt, 3)})
+    n_ok = sum(r["ok"] for r in rows)
+    n = len(rows)
+    easy_ok = sum(r["ok"] for r in rows if r["expected"] == "EASY")
+    hard_ok = sum(r["ok"] for r in rows if r["expected"] == "HARD")
+    lats = [r["lat"] for r in rows]
+
+    print(f"Router accuracy: {n_ok}/{n} ({n_ok / n:.0%})\n")
+    print(f"{'':<3}{'EXP':<6}{'PRED':<6}{'LAT':>7}  Q")
+    for r in rows:
+        mark = "  " if r["ok"] else "✗ "
+        print(f"{mark}{r['expected']:<6}{r['pred']:<6}{r['lat']:>7.3f}  {r['q']}")
+    print(f"\nEASY routed right: {easy_ok}/{len(EASY)}   (false-HARD = over-think, the safe error)")
+    print(f"HARD routed right: {hard_ok}/{len(HARD)}   (false-EASY = under-think, the costly error)")
+    print(f"Latency: avg {sum(lats) / len(lats):.3f}s, max {max(lats):.3f}s")
+
+    with open("classify_ab_results.json", "w") as f:
+        json.dump({"n_ok": n_ok, "n": n, "easy_ok": easy_ok, "hard_ok": hard_ok,
+                   "rows": rows}, f, indent=2)
+    print("\nSaved to classify_ab_results.json")
+
+
+if __name__ == "__main__":
+    main()

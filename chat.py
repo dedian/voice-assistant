@@ -7,7 +7,9 @@ prosody, judged 15-0 over per-sentence streaming — see ab_streaming.py). Pass
 --stream-tts to synthesize per sentence as the LLM streams instead.
 
 Commands: /quit (exit), /reset (clear conversation), /prompt (show system prompt),
-/think (toggle the reasoning model — slower, better on hard multi-step questions).
+/think (force reasoning on every message; by default a per-message classifier
+auto-routes, thinking only on the hard questions — no model swap, just a
+per-request enable_thinking flag on the same model).
 With --mic: type ! and Enter to speak a message instead of typing (push-to-talk).
 Tools (see tools.py): the model can call registered functions mid-turn; results are
 fed back so it phrases them for speech. Currently: get_time (date/time, any timezone).
@@ -22,11 +24,13 @@ import requests
 import tools
 
 BASE = "http://localhost:8001/v1"
-MODEL = "gemma4-12b-gguf-noreasoning"
-MODEL_REASON = "gemma4-12b-gguf"  # reasoning variant, used when /think is on
-THINK = False  # toggled by /think
+MODEL = "gemma4-12b-gguf"  # one model for everything; thinking toggled per-request via enable_thinking
+THINK = False  # /think: force reasoning on every message (bypass the classifier)
+ENABLE_THINKING = False  # set per-turn in main(): True if classifier says HARD (or /think forced)
 THINK_PHRASE = "Let me think about that."  # spoken (voice on) / printed (voice off) while thinking
 SYSTEM_PROMPT_FILE = "system_prompt.txt"
+CLASSIFY_PROMPT_FILE = "classifier_prompt.txt"
+CLASSIFY_PROMPT = open(CLASSIFY_PROMPT_FILE).read().strip()
 
 
 def build_system(base: str) -> str:
@@ -36,11 +40,31 @@ def build_system(base: str) -> str:
 
 
 def _post_chat(messages):
-    payload = {"model": MODEL_REASON if THINK else MODEL,
-               "messages": messages, "temperature": 0.3}
+    payload = {"model": MODEL,
+               "messages": messages, "temperature": 0.3,
+               "chat_template_kwargs": {"enable_thinking": ENABLE_THINKING}}
     if tools.TOOLS:
         payload["tools"] = tools.tools_schema()
     return requests.post(f"{BASE}/chat/completions", json=payload, stream=True, timeout=120)
+
+
+def classify(user_msg):
+    """Route the user's message: HARD (needs reasoning) or EASY (direct answer).
+
+    A fast non-streaming call to the same model with a dedicated routing prompt.
+    Fails open (EASY) on error so a classifier hiccup never blocks the answer.
+    """
+    body = {"model": MODEL,
+            "messages": [{"role": "system", "content": CLASSIFY_PROMPT},
+                          {"role": "user", "content": user_msg}],
+            "stream": False, "chat_template_kwargs": {"enable_thinking": False},
+            "max_tokens": 5}
+    try:
+        r = requests.post(f"{BASE}/chat/completions", json=body, timeout=15)
+        out = (r.json()["choices"][0]["message"]["content"] or "").upper()
+        return "HARD" if "HARD" in out else "EASY"
+    except Exception:
+        return "EASY"
 
 
 def _iter_deltas(r):
@@ -180,15 +204,12 @@ def main():
                         help="push-to-talk: type ! to speak a message (faster-whisper STT)")
     parser.add_argument("--mic-device", type=int, default=13,
                         help="input device index (default 13 = pipewire default)")
-    parser.add_argument("--model", default="gemma4-12b-gguf-noreasoning",
-                        help="model id at localhost:8001 (default: gemma4-12b-gguf-noreasoning)")
-    parser.add_argument("--think-model", default="gemma4-12b-gguf",
-                        help="reasoning model used when /think is on (default: gemma4-12b-gguf)")
+    parser.add_argument("--model", default="gemma4-12b-gguf",
+                        help="model id at localhost:8001 (default: gemma4-12b-gguf; thinking toggled per-request)")
     args = parser.parse_args()
 
-    global MODEL, MODEL_REASON, THINK
+    global MODEL, THINK, ENABLE_THINKING
     MODEL = args.model
-    MODEL_REASON = args.think_model
 
     if args.mic:
         import threading
@@ -208,7 +229,7 @@ def main():
 
     mic_hint = ", mic: on (type ! to speak)" if args.mic else ""
     print(f"Chat with {MODEL} (prompt: {SYSTEM_PROMPT_FILE}, voice: {'on' if args.voice else 'off'}{mic_hint})")
-    print("Type /quit to exit, /reset to clear history, /think to toggle reasoning.\n")
+    print("Type /quit to exit, /reset to clear history, /think to force reasoning on every message.\n")
 
     while True:
         try:
@@ -230,7 +251,8 @@ def main():
             continue
         if user == "/think":
             THINK = not THINK
-            state = "ON  (harder questions; ~4-5s to first word, then it speaks)" if THINK else "off (fast mode)"
+            state = ("ON  (force reasoning on every message, ~4-5s to first word)"
+                     if THINK else "off (auto-route: thinks only on hard questions)")
             print(f"thinking: {state}\n")
             continue
         if user == "!":
@@ -276,9 +298,14 @@ def main():
             continue
         messages.append({"role": "user", "content": user})
         print("assistant> ", end="", flush=True)
+        # Route: /think forces reasoning; otherwise the classifier decides per message.
         if THINK:
+            ENABLE_THINKING = True
+        else:
+            ENABLE_THINKING = (classify(user) == "HARD")
+        if ENABLE_THINKING:
             if speaker:
-                speaker.say(THINK_PHRASE)  # async: plays during the swap+think, fills the silence
+                speaker.say(THINK_PHRASE)  # async: plays during the think, fills the silence
             else:
                 print("thinking… ", end="", flush=True)  # non-voice fallback
         try:

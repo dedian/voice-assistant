@@ -11,7 +11,7 @@ mic → VAD → STT → LLM → TTS → speaker
                        └── done (faster-whisper small.en, push-to-talk)
 ```
 
-- **LLM**: `gemma4-12b-gguf-noreasoning` via llama-swap, OpenAI-compatible API at `http://localhost:8001`
+- **LLM**: `gemma4-12b-gguf` via llama-swap, OpenAI-compatible API at `http://localhost:8001` (thinking auto-routed per request)
 - **STT**: faster-whisper `small.en` (done, CPU int8, push-to-talk; Parakeet TDT 0.6B v3 = documented upgrade path)
 - **VAD**: silero (planned, for the hands-free stage)
 - **TTS**: Kokoro-82M (done, CPU, whole-response by default)
@@ -25,7 +25,7 @@ The LLM chat loop is proven: the model answers quickly, concisely, and in a spok
 | File | Purpose |
 |---|---|
 | `bench.py` | Benchmark harness: streams responses, measures TTFT + total latency across sample questions. Also defines `build_system()` (date injection) and `ask_with_messages()` |
-| `chat.py` | Interactive chat REPL: multi-turn, streaming to stdout. `--voice` = Kokoro TTS (whole-response by default, `--stream-tts` = per-sentence). `--mic` = push-to-talk voice input (type `!` to speak). Commands: `/quit`, `/reset`, `/prompt`, `/think` (toggle reasoning model), `/voices [name]` (list/pick TTS voice at runtime). Tool calling wired in: `run_turn()` lets the model call `tools.py` functions (currently `get_time`) mid-turn |
+| `chat.py` | Interactive chat REPL: multi-turn, streaming to stdout. `--voice` = Kokoro TTS (whole-response by default, `--stream-tts` = per-sentence). `--mic` = push-to-talk voice input (type `!` to speak). Commands: `/quit`, `/reset`, `/prompt`, `/think` (force reasoning; auto-routed by default), `/voices [name]` (list/pick TTS voice at runtime). Tool calling wired in: `run_turn()` lets the model call `tools.py` functions (currently `get_time`) mid-turn |
 | `stt.py` | faster-whisper STT: `transcribe()` (WAV path or 16kHz float32 ndarray), `record_ptt()` (push-to-talk capture, pipewire default device), `load_wav()`, `wer()` + benchmark on `ab_streaming/` ground truth |
 | `mic_test.py` | Mic → STT smoke test: push-to-talk capture, transcribe, print, optional `--save` |
 | `ab_streaming.py` | A/B: per-sentence vs whole-response synthesis — same text, both modes, saves WAVs + prints timing + plays pairs |
@@ -35,6 +35,9 @@ The LLM chat loop is proven: the model answers quickly, concisely, and in a spok
 | `tts.py` | Kokoro-82M speaker: sentence queue, background synthesis thread, playback via sounddevice |
 | `system_prompt_v1.txt` … `system_prompt_v6.txt` | All prompt drafts, kept for comparison (v6 = current) |
 | `reasoning_ab.py` | A/B harness: reasoning vs no-reasoning gemma4-12b — correctness + time-to-first-answer-token, standard + hard (CRT) banks |
+| `classifier_prompt.txt` | Routing-classifier prompt (HARD/EASY) — decides per message whether to enable thinking |
+| `classify_ab.py` | Router accuracy harness: 20-question balanced set, tracks routing accuracy + latency |
+| `classify_ab_results.json` | Saved router accuracy results (20/20) |
 | `model_ab.py` | A/B harness: gemma4-12b vs qwen3.6-35b-a3b vs qwen4-35b-a3b — general-knowledge accuracy (42 Qs, 2 tiers) + speed (TTFT/total/tok-per-s). Results in `model_ab_results.json` |
 | `verbosity_probe.py` | Verbosity A/B: runs two system prompts over simple + detail-ask questions, reports per-question token counts (deterministic at `--temp 0`) |
 | `prosody_tune.py` | Prosody tuning loop: prompt-style candidates → Kokoro → gemma4-12b audio judge. `--pairwise` for win-matrix judging |
@@ -102,11 +105,11 @@ Tested whether the bigger MoE models beat the current model on general-knowledge
 
 **Caveat:** 42 single-answer factual-recall questions test "does it know the fact," not reasoning, nuance, or long-tail domains (medicine, law, recent events).
 
-### Reasoning on demand (`/think`) ✅
+### Reasoning on demand (auto-routed) ✅
 
-The default model is `gemma4-12b-gguf-noreasoning` — fast (0.05s to first token) but answers in one pass, so it wobbles on hard multi-step arithmetic. The reasoning variant `gemma4-12b-gguf` thinks first (thinking streams as `reasoning_content`, excluded from the spoken answer) — `reasoning_ab.py` showed it fixes the hard-set arithmetic (5/6 → 6/6) at a cost of ~4.5s to first token (thinking tokens generate before the first answer token).
+`gemma4-12b-gguf` and `gemma4-12b-gguf-noreasoning` are the **same weights** — the only difference is a server flag. The chat template gates thinking on a single boolean, exposed per-request as `chat_template_kwargs: {"enable_thinking": bool}`. So **one model handles everything**: `enable_thinking: false` → fast one-pass answer (~0.17s); `true` → thinks first (thinking streams as `reasoning_content`, excluded from the spoken answer, ~4.5s on hard questions). No model swap, so thinking costs only the thinking itself.
 
-Wired into `chat.py` as `/think`: toggles the turn to the reasoning model (llama-swap hot-swaps, ~3.8s) and signals while it deliberates — **spoken** ("Let me think about that.") when voice is on (async, so it plays *during* the swap+think and fills the silence), printed (`thinking…`) when voice is off. The spoken answer format is unchanged. Design (from the wobble A/B): the wobble signal is in the *answer*, not the question, so the primary trigger is the explicit command — no pre-classification. A reactive layer (detect self-correction markers like "actually," "wait," in a cold answer and re-run with reasoning before speaking) is a possible later refinement.
+`chat.py` auto-routes each message: a fast **classifier** call (`classifier_prompt.txt`, ~0.06s) labels the question HARD or EASY, and only HARD questions get `enable_thinking: true`. When it thinks, it signals — **spoken** ("Let me think about that.") with voice on (async, plays during the think), printed (`thinking…`) with voice off. `/think` is a force override (think on every message). The classifier is tracked by `classify_ab.py`: **20/20** on a balanced set, and it fails open (EASY) on error so a hiccup never blocks the answer. A reactive layer (re-think if a cold answer wobbles) remains a possible later refinement.
 
 ### Known caveats
 
