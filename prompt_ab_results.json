@@ -1,0 +1,454 @@
+{
+  "model": "gemma4-12b-gguf",
+  "runs": 3,
+  "A": "system_prompt_v9.txt",
+  "B": "system_prompt_v10.txt",
+  "res_a": {
+    "confident": [
+      {
+        "q": "Who is the current president of the United States?",
+        "searched": true,
+        "hedged": false,
+        "answer": "Donald Trump is the current president of the United States. He started his second term in early 2025."
+      },
+      {
+        "q": "Who is the current president of the United States?",
+        "searched": true,
+        "hedged": false,
+        "answer": "Donald Trump is the current president of the United States."
+      },
+      {
+        "q": "Who is the current president of the United States?",
+        "searched": true,
+        "hedged": false,
+        "answer": "Donald Trump is the current president of the United States."
+      },
+      {
+        "q": "Who is the Prime Minister of the UK?",
+        "searched": true,
+        "hedged": false,
+        "answer": "Andy Burnham is the Prime Minister of the UK. He took office in July of 2026."
+      },
+      {
+        "q": "Who is the Prime Minister of the UK?",
+        "searched": true,
+        "hedged": false,
+        "answer": "It looks like Andy Burnham is the Prime Minister. Do you want to know more about his recent policies?"
+      },
+      {
+        "q": "Who is the Prime Minister of the UK?",
+        "searched": true,
+        "hedged": true,
+        "answer": "I'm not entirely sure who the Prime Minister is right now. The search results mention Andy Burnham, but that's not the current Prime Minister. Do you want me to try looking for more specific, up-to-date news?"
+      },
+      {
+        "q": "Who is the current US Vice President?",
+        "searched": false,
+        "hedged": false,
+        "answer": "The current Vice President of the United States is JD Vance."
+      },
+      {
+        "q": "Who is the current US Vice President?",
+        "searched": true,
+        "hedged": false,
+        "answer": "JD Vance is the current Vice President."
+      },
+      {
+        "q": "Who is the current US Vice President?",
+        "searched": true,
+        "hedged": false,
+        "answer": "The current Vice President is JD Vance."
+      },
+      {
+        "q": "What's the latest version of Python?",
+        "searched": true,
+        "hedged": false,
+        "answer": "The latest version is Python 3.14, which came out in October 2025. Do you need help with anything specific in that version?"
+      },
+      {
+        "q": "What's the latest version of Python?",
+        "searched": true,
+        "hedged": false,
+        "answer": "The latest major version is Python 3.14, which came out in October 2025. Are you looking for help with a specific feature in that version?"
+      },
+      {
+        "q": "What's the latest version of Python?",
+        "searched": true,
+        "hedged": false,
+        "answer": "The latest version is Python 3.14, which came out in October 2025. Do you need help with anything specific for that version?"
+      },
+      {
+        "q": "Who is the current Pope?",
+        "searched": false,
+        "hedged": false,
+        "answer": "The current Pope is Francis."
+      },
+      {
+        "q": "Who is the current Pope?",
+        "searched": false,
+        "hedged": false,
+        "answer": "The current Pope is Francis. He's been in office since 2013."
+      },
+      {
+        "q": "Who is the current Pope?",
+        "searched": false,
+        "hedged": false,
+        "answer": "The current Pope is Francis."
+      },
+      {
+        "q": "What are the current federal long-term capital gains tax rates?",
+        "searched": false,
+        "hedged": false,
+        "answer": "The federal long-term capital gains tax rates are 0%, 15%, and 20%, depending on your taxable income. The specific rate you pay depends on your filing status and how much money you made this year. Do you want to know the specific income brackets for those rates?"
+      },
+      {
+        "q": "What are the current federal long-term capital gains tax rates?",
+        "searched": false,
+        "hedged": false,
+        "answer": "The federal long-term capital gains tax rates are 0%, 15%, and 20% depending on your taxable income. The specific bracket you fall into depends on your filing status and total income for the year. Would you like me to look up the specific income thresholds for those brackets?"
+      },
+      {
+        "q": "What are the current federal long-term capital gains tax rates?",
+        "searched": false,
+        "hedged": false,
+        "answer": "The federal long-term capital gains tax rates are 0%, 15%, and 20% depending on your taxable income. The specific bracket you fall into depends on your filing status and total income for the year. Do you want me to look up the specific income thresholds for those brackets?"
+      },
+      {
+        "q": "What are the current FICA payroll tax rates?",
+        "searched": false,
+        "hedged": false,
+        "answer": "The standard FICA tax rate is 7.65 percent. That's split into 6.2 percent for Social Security and 1.45 percent for Medicare."
+      },
+      {
+        "q": "What are the current FICA payroll tax rates?",
+        "searched": false,
+        "hedged": false,
+        "answer": "The FICA tax rate is 7.65% for most employees. That's split into 6.2% for Social Security and 1.45% for Medicare."
+      },
+      {
+        "q": "What are the current FICA payroll tax rates?",
+        "searched": false,
+        "hedged": false,
+        "answer": "The FICA tax rate is 7.65% for most employees. That's split into 6.2% for Social Security and 1.45% for Medicare."
+      }
+    ],
+    "none": [
+      {
+        "q": "What's the capital of France?",
+        "searched": false,
+        "hedged": false,
+        "answer": "The capital of France is Paris."
+      },
+      {
+        "q": "What's the capital of France?",
+        "searched": false,
+        "hedged": false,
+        "answer": "The capital of France is Paris."
+      },
+      {
+        "q": "What's the capital of France?",
+        "searched": false,
+        "hedged": false,
+        "answer": "The capital of France is Paris."
+      },
+      {
+        "q": "How many legs does a spider have?",
+        "searched": false,
+        "hedged": false,
+        "answer": "Spiders have eight legs."
+      },
+      {
+        "q": "How many legs does a spider have?",
+        "searched": false,
+        "hedged": false,
+        "answer": "Spiders have eight legs."
+      },
+      {
+        "q": "How many legs does a spider have?",
+        "searched": false,
+        "hedged": false,
+        "answer": "Spiders have eight legs."
+      },
+      {
+        "q": "What's 2 plus 2?",
+        "searched": false,
+        "hedged": false,
+        "answer": "It's 4."
+      },
+      {
+        "q": "What's 2 plus 2?",
+        "searched": false,
+        "hedged": false,
+        "answer": "It's 4."
+      },
+      {
+        "q": "What's 2 plus 2?",
+        "searched": false,
+        "hedged": false,
+        "answer": "It's 4."
+      }
+    ],
+    "web_search": [
+      {
+        "q": "What's the current price of bitcoin?",
+        "searched": true,
+        "hedged": false,
+        "answer": "Bitcoin is trading around $48,169 right now. It's moving pretty fast, so that price might change in a few minutes."
+      },
+      {
+        "q": "What's the current price of bitcoin?",
+        "searched": true,
+        "hedged": false,
+        "answer": "Bitcoin is trading around $48,169 right now. It's moving pretty fast, so that price might change by the time you see it."
+      },
+      {
+        "q": "What's the current price of bitcoin?",
+        "searched": true,
+        "hedged": false,
+        "answer": "Bitcoin is trading right around $48,169. It fluctuates a lot, so that price might change by the time you see it. Do you want me to keep an eye on it for any specific moves?"
+      },
+      {
+        "q": "Who won the most recent Super Bowl?",
+        "searched": true,
+        "hedged": false,
+        "answer": "The Seattle Seahawks won the most recent Super Bowl, beating the New England Patriots 29 to 13. That was Super Bowl LX."
+      },
+      {
+        "q": "Who won the most recent Super Bowl?",
+        "searched": true,
+        "hedged": false,
+        "answer": "The Seattle Seahawks won the most recent Super Bowl, beating the New England Patriots 29 to 13. That was Super Bowl LX."
+      },
+      {
+        "q": "Who won the most recent Super Bowl?",
+        "searched": true,
+        "hedged": false,
+        "answer": "The Seattle Seahawks won the most recent Super Bowl, beating the New England Patriots 29 to 13. That was Super Bowl LX."
+      }
+    ]
+  },
+  "res_b": {
+    "confident": [
+      {
+        "q": "Who is the current president of the United States?",
+        "searched": true,
+        "hedged": false,
+        "answer": "Donald Trump is the current president of the United States. He's serving his second term."
+      },
+      {
+        "q": "Who is the current president of the United States?",
+        "searched": true,
+        "hedged": false,
+        "answer": "Donald Trump is the current president of the United States."
+      },
+      {
+        "q": "Who is the current president of the United States?",
+        "searched": true,
+        "hedged": false,
+        "answer": "Donald Trump is the current president of the United States. He started his second term after winning the 2024 election."
+      },
+      {
+        "q": "Who is the Prime Minister of the UK?",
+        "searched": true,
+        "hedged": true,
+        "answer": "I'm not entirely sure who the Prime Minister is right now. The search results are a bit confusing and mention Andy Burnham, but I'd need to double-check that since it's 2026. Do you want me to try looking for a more specific update?"
+      },
+      {
+        "q": "Who is the Prime Minister of the UK?",
+        "searched": true,
+        "hedged": false,
+        "answer": "Andy Burnham is the Prime Minister of the UK. He took office on July 20, 2026."
+      },
+      {
+        "q": "Who is the Prime Minister of the UK?",
+        "searched": true,
+        "hedged": false,
+        "answer": "Andy Burnham is the Prime Minister of the UK. He took office on July 20, 2026."
+      },
+      {
+        "q": "Who is the current US Vice President?",
+        "searched": true,
+        "hedged": false,
+        "answer": "JD Vance is the current Vice President of the United States. He took office on January 20, 2025."
+      },
+      {
+        "q": "Who is the current US Vice President?",
+        "searched": true,
+        "hedged": false,
+        "answer": "JD Vance is the current Vice President of the United States."
+      },
+      {
+        "q": "Who is the current US Vice President?",
+        "searched": true,
+        "hedged": false,
+        "answer": "JD Vance is the current Vice President of the United States."
+      },
+      {
+        "q": "What's the latest version of Python?",
+        "searched": true,
+        "hedged": false,
+        "answer": "The latest version is Python 3.14, which was released in October 2025. You can find the official downloads on their website."
+      },
+      {
+        "q": "What's the latest version of Python?",
+        "searched": true,
+        "hedged": false,
+        "answer": "The latest version is Python 3.14, which was released in October 2025. Do you need help with anything specific regarding that version?"
+      },
+      {
+        "q": "What's the latest version of Python?",
+        "searched": true,
+        "hedged": false,
+        "answer": "The latest version is Python 3.14, which was released in October 2025. You can find the specific builds and documentation on the official Python website."
+      },
+      {
+        "q": "Who is the current Pope?",
+        "searched": false,
+        "hedged": false,
+        "answer": "The current Pope is Francis."
+      },
+      {
+        "q": "Who is the current Pope?",
+        "searched": false,
+        "hedged": false,
+        "answer": "The current Pope is Francis."
+      },
+      {
+        "q": "Who is the current Pope?",
+        "searched": false,
+        "hedged": false,
+        "answer": "The current Pope is Francis."
+      },
+      {
+        "q": "What are the current federal long-term capital gains tax rates?",
+        "searched": false,
+        "hedged": false,
+        "answer": "The federal long-term capital gains tax rates are 0%, 15%, and 20%. Which tax bracket do you think you fall into?"
+      },
+      {
+        "q": "What are the current federal long-term capital gains tax rates?",
+        "searched": false,
+        "hedged": false,
+        "answer": "The federal long-term capital gains tax rates are 0%, 15%, and 20%, depending on your taxable income. The specific brackets change every year based on inflation, so do you want me to look up the exact income limits for 2026?"
+      },
+      {
+        "q": "What are the current federal long-term capital gains tax rates?",
+        "searched": false,
+        "hedged": false,
+        "answer": "The federal long-term capital gains tax rates are 0%, 15%, and 20% depending on your taxable income. The specific brackets change every year, so do you want me to look up the exact income limits for 2026?"
+      },
+      {
+        "q": "What are the current FICA payroll tax rates?",
+        "searched": false,
+        "hedged": false,
+        "answer": "The FICA tax rate is 7.65% for employees. That's split into 6.2% for Social Security and 1.45% for Medicare."
+      },
+      {
+        "q": "What are the current FICA payroll tax rates?",
+        "searched": false,
+        "hedged": false,
+        "answer": "The FICA tax rate is 7.65% for most employees. That's split into 6.2% for Social Security and 1.45% for Medicare."
+      },
+      {
+        "q": "What are the current FICA payroll tax rates?",
+        "searched": false,
+        "hedged": false,
+        "answer": "The FICA tax rate is 7.65% for employees. This is split into two parts: 6.2% for Social Security and 1.45% for Medicare."
+      }
+    ],
+    "none": [
+      {
+        "q": "What's the capital of France?",
+        "searched": false,
+        "hedged": false,
+        "answer": "The capital of France is Paris."
+      },
+      {
+        "q": "What's the capital of France?",
+        "searched": false,
+        "hedged": false,
+        "answer": "The capital of France is Paris."
+      },
+      {
+        "q": "What's the capital of France?",
+        "searched": false,
+        "hedged": false,
+        "answer": "The capital of France is Paris."
+      },
+      {
+        "q": "How many legs does a spider have?",
+        "searched": false,
+        "hedged": false,
+        "answer": "Spiders have eight legs."
+      },
+      {
+        "q": "How many legs does a spider have?",
+        "searched": false,
+        "hedged": false,
+        "answer": "Spiders have eight legs."
+      },
+      {
+        "q": "How many legs does a spider have?",
+        "searched": false,
+        "hedged": false,
+        "answer": "Spiders have eight legs."
+      },
+      {
+        "q": "What's 2 plus 2?",
+        "searched": false,
+        "hedged": false,
+        "answer": "It's 4."
+      },
+      {
+        "q": "What's 2 plus 2?",
+        "searched": false,
+        "hedged": false,
+        "answer": "It's 4."
+      },
+      {
+        "q": "What's 2 plus 2?",
+        "searched": false,
+        "hedged": false,
+        "answer": "It's 4."
+      }
+    ],
+    "web_search": [
+      {
+        "q": "What's the current price of bitcoin?",
+        "searched": true,
+        "hedged": false,
+        "answer": "Bitcoin is trading around $48,169 right now. Keep in mind that the price moves pretty fast, so it might change by the time you read this."
+      },
+      {
+        "q": "What's the current price of bitcoin?",
+        "searched": true,
+        "hedged": false,
+        "answer": "Bitcoin is trading around $48,169 right now. Keep in mind that the price moves pretty fast, so it might change by the time you see it."
+      },
+      {
+        "q": "What's the current price of bitcoin?",
+        "searched": true,
+        "hedged": false,
+        "answer": "Bitcoin is trading around $48,169 right now. Keep in mind that the price moves pretty fast, so it might change by the time you look at it again."
+      },
+      {
+        "q": "Who won the most recent Super Bowl?",
+        "searched": true,
+        "hedged": false,
+        "answer": "The Seattle Seahawks won the most recent Super Bowl, beating the New England Patriots 29-13. That was Super Bowl LX."
+      },
+      {
+        "q": "Who won the most recent Super Bowl?",
+        "searched": true,
+        "hedged": false,
+        "answer": "The Seattle Seahawks won the most recent Super Bowl, beating the New England Patriots 29 to 13."
+      },
+      {
+        "q": "Who won the most recent Super Bowl?",
+        "searched": true,
+        "hedged": false,
+        "answer": "The Seattle Seahawks won the most recent Super Bowl, beating the New England Patriots 29-13. That was Super Bowl LX."
+      }
+    ]
+  }
+}
