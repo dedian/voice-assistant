@@ -317,8 +317,7 @@ def main():
             say_phrase = phrase or THINK_PHRASE
             if speaker:
                 speaker.say(say_phrase)  # async: plays during the think, fills the silence
-            else:
-                print(f"{say_phrase} ", end="", flush=True)  # show the phrase in text mode too
+            print(f"{say_phrase} ", end="", flush=True)  # always show in the text log
         try:
             if speaker and args.stream_tts:
                 reply = run_turn(messages, on_sentence=speaker.say)
