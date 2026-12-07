@@ -25,6 +25,7 @@ BASE = "http://localhost:8001/v1"
 MODEL = "gemma4-12b-gguf-noreasoning"
 MODEL_REASON = "gemma4-12b-gguf"  # reasoning variant, used when /think is on
 THINK = False  # toggled by /think
+THINK_PHRASE = "Let me think about that."  # spoken (voice on) / printed (voice off) while thinking
 SYSTEM_PROMPT_FILE = "system_prompt.txt"
 
 
@@ -97,8 +98,6 @@ def run_turn(messages, on_sentence=None):
     messages so it can phrase them for speech; raw data is never shown to the user.
     """
     use_tools = bool(tools.TOOLS)
-    if THINK:
-        print("thinking… ", end="", flush=True)  # immediate feedback; covers the model-swap delay
     while True:
         if not use_tools:
             return stream_reply(messages, on_sentence=on_sentence)
@@ -277,6 +276,11 @@ def main():
             continue
         messages.append({"role": "user", "content": user})
         print("assistant> ", end="", flush=True)
+        if THINK:
+            if speaker:
+                speaker.say(THINK_PHRASE)  # async: plays during the swap+think, fills the silence
+            else:
+                print("thinking… ", end="", flush=True)  # non-voice fallback
         try:
             if speaker and args.stream_tts:
                 reply = run_turn(messages, on_sentence=speaker.say)

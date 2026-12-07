@@ -106,7 +106,7 @@ Tested whether the bigger MoE models beat the current model on general-knowledge
 
 The default model is `gemma4-12b-gguf-noreasoning` — fast (0.05s to first token) but answers in one pass, so it wobbles on hard multi-step arithmetic. The reasoning variant `gemma4-12b-gguf` thinks first (thinking streams as `reasoning_content`, excluded from the spoken answer) — `reasoning_ab.py` showed it fixes the hard-set arithmetic (5/6 → 6/6) at a cost of ~4.5s to first token (thinking tokens generate before the first answer token).
 
-Wired into `chat.py` as `/think`: toggles the turn to the reasoning model (llama-swap hot-swaps, ~3.8s) and shows a `thinking…` indicator while it deliberates; the spoken answer format is unchanged. Design (from the wobble A/B): the wobble signal is in the *answer*, not the question, so the primary trigger is the explicit command — no pre-classification. A reactive layer (detect self-correction markers like "actually," "wait," in a cold answer and re-run with reasoning before speaking) is a possible later refinement.
+Wired into `chat.py` as `/think`: toggles the turn to the reasoning model (llama-swap hot-swaps, ~3.8s) and signals while it deliberates — **spoken** ("Let me think about that.") when voice is on (async, so it plays *during* the swap+think and fills the silence), printed (`thinking…`) when voice is off. The spoken answer format is unchanged. Design (from the wobble A/B): the wobble signal is in the *answer*, not the question, so the primary trigger is the explicit command — no pre-classification. A reactive layer (detect self-correction markers like "actually," "wait," in a cold answer and re-run with reasoning before speaking) is a possible later refinement.
 
 ### Known caveats
 
