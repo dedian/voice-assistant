@@ -38,6 +38,54 @@ def _post_chat(messages):
     return requests.post(f"{BASE}/chat/completions", json=payload, stream=True, timeout=120)
 
 
+def _iter_deltas(r):
+    """Yield (delta, finish_reason) per chunk.
+
+    Handles BOTH SSE streaming (data: lines carrying delta) and the non-streaming
+    JSON body llama-swap sometimes returns while swapping models (a single object
+    carrying message). Either way we get tool_calls and/or content.
+    """
+    for line in r.iter_lines():
+        if not line:
+            continue
+        line = line.decode()
+        if line.startswith("data: "):
+            line = line[6:]
+        if line.strip() == "[DONE]":
+            break
+        try:
+            obj = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        for choice in obj.get("choices") or []:
+            delta = choice.get("delta") or choice.get("message") or {}
+            yield delta, choice.get("finish_reason")
+
+
+_SENT_END = (". ", "! ", "? ", ".\n", "!\n", "?\n")
+
+
+def _flush(buf, on_sentence):
+    """Call on_sentence for each complete sentence in buf; return leftover partial."""
+    if not on_sentence:
+        return buf
+    text = "".join(buf)
+    while True:
+        idx = -1
+        for term in _SENT_END:
+            i = text.find(term)
+            if i != -1 and (idx == -1 or i < idx):
+                idx = i
+        if idx == -1:
+            break
+        sentence = text[: idx + 1].strip()
+        buf = [text[idx + 2:]]
+        text = "".join(buf)
+        if sentence:
+            on_sentence(sentence)
+    return buf
+
+
 def run_turn(messages, on_sentence=None):
     """One user turn: model may call tools (looped), then speaks a final answer.
 
@@ -49,19 +97,10 @@ def run_turn(messages, on_sentence=None):
         if not use_tools:
             return stream_reply(messages, on_sentence=on_sentence)
         r = _post_chat(messages)
-        tool_calls, content = [], []
-        for line in r.iter_lines():
-            if not line:
-                continue
-            line = line.decode()
-            if not line.startswith("data: "):
-                continue
-            data = line[6:]
-            if data.strip() == "[DONE]":
-                break
-            delta = json.loads(data).get("choices", [{}])[0].get("delta", {}) or {}
-            tcs = delta.get("tool_calls") or []
-            for tc in tcs:
+        r.raise_for_status()
+        tool_calls, content, buf = [], [], []
+        for delta, _ in _iter_deltas(r):
+            for tc in delta.get("tool_calls") or []:
                 i = tc.get("index", 0)
                 while len(tool_calls) <= i:
                     tool_calls.append({"id": None, "type": "function",
@@ -78,9 +117,14 @@ def run_turn(messages, on_sentence=None):
             if c:
                 content.append(c)
                 print(c, end="", flush=True)
+                buf.append(c)
+                buf = _flush(buf, on_sentence)
         text = "".join(content).strip()
         real_calls = [tc for tc in tool_calls if tc["function"]["name"]]
         if not real_calls:
+            tail = "".join(buf).strip()
+            if on_sentence and tail:
+                on_sentence(tail)
             print()
             return text
         # Model wants to call a tool: record the assistant turn, run tools, feed results back.
@@ -96,48 +140,25 @@ def run_turn(messages, on_sentence=None):
                 out = json.dumps(result)
                 print(out)
             messages.append({"role": "tool", "tool_call_id": tc["id"], "content": out})
+        # Loop back: ask the model again with the tool result in context, so it can
+        # phrase the answer for speech. (Tool calls arrive as one chunk with this
+        # model + llama.cpp, so no incremental accumulation is needed.)
 
 
 def stream_reply(messages, on_sentence=None):
     """Stream a reply. Prints tokens as they arrive; calls on_sentence(text) per sentence."""
     r = _post_chat(messages)
     r.raise_for_status()
-    full = []
-    buf = []
-    for line in r.iter_lines():
-        if not line:
-            continue
-        line = line.decode()
-        if not line.startswith("data: "):
-            continue
-        data = line[6:]
-        if data.strip() == "[DONE]":
-            break
-        delta = json.loads(data)
-        content = delta.get("choices", [{}])[0].get("delta", {}).get("content")
+    full, buf = [], []
+    for delta, _ in _iter_deltas(r):
+        content = delta.get("content")
         if content:
             full.append(content)
             print(content, end="", flush=True)
-            buf.append(content)
-            text = "".join(buf)
-            # flush completed sentences (terminator followed by space or end)
-            while True:
-                idx = -1
-                for term in (". ", "! ", "? ", ".\n", "!\n", "?\n"):
-                    i = text.find(term)
-                    if i != -1 and (idx == -1 or i < idx):
-                        idx = i
-                if idx == -1:
-                    break
-                sentence = text[: idx + 1].strip()
-                buf = [text[idx + 2 :]]
-                text = "".join(buf)
-                if sentence and on_sentence:
-                    on_sentence(sentence)
-    if buf and on_sentence:
-        tail = "".join(buf).strip()
-        if tail:
-            on_sentence(tail)
+            buf = _flush([content] + buf, on_sentence)
+    tail = "".join(buf).strip()
+    if on_sentence and tail:
+        on_sentence(tail)
     print()
     return "".join(full)
 
