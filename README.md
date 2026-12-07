@@ -25,7 +25,7 @@ The LLM chat loop is proven: the model answers quickly, concisely, and in a spok
 | File | Purpose |
 |---|---|
 | `bench.py` | Benchmark harness: streams responses, measures TTFT + total latency across sample questions. Also defines `build_system()` (date injection) and `ask_with_messages()` |
-| `chat.py` | Interactive chat REPL: multi-turn, streaming to stdout. `--voice` = Kokoro TTS (whole-response by default, `--stream-tts` = per-sentence). `--mic` = push-to-talk voice input (type `!` to speak). Commands: `/quit`, `/reset`, `/prompt`, `/voices [name]` (list/pick TTS voice at runtime) |
+| `chat.py` | Interactive chat REPL: multi-turn, streaming to stdout. `--voice` = Kokoro TTS (whole-response by default, `--stream-tts` = per-sentence). `--mic` = push-to-talk voice input (type `!` to speak). Commands: `/quit`, `/reset`, `/prompt`, `/think` (toggle reasoning model), `/voices [name]` (list/pick TTS voice at runtime). Tool calling wired in: `run_turn()` lets the model call `tools.py` functions (currently `get_time`) mid-turn |
 | `stt.py` | faster-whisper STT: `transcribe()` (WAV path or 16kHz float32 ndarray), `record_ptt()` (push-to-talk capture, pipewire default device), `load_wav()`, `wer()` + benchmark on `ab_streaming/` ground truth |
 | `mic_test.py` | Mic → STT smoke test: push-to-talk capture, transcribe, print, optional `--save` |
 | `ab_streaming.py` | A/B: per-sentence vs whole-response synthesis — same text, both modes, saves WAVs + prints timing + plays pairs |
@@ -102,11 +102,17 @@ Tested whether the bigger MoE models beat the current model on general-knowledge
 
 **Caveat:** 42 single-answer factual-recall questions test "does it know the fact," not reasoning, nuance, or long-tail domains (medicine, law, recent events).
 
+### Reasoning on demand (`/think`) ✅
+
+The default model is `gemma4-12b-gguf-noreasoning` — fast (0.05s to first token) but answers in one pass, so it wobbles on hard multi-step arithmetic. The reasoning variant `gemma4-12b-gguf` thinks first (thinking streams as `reasoning_content`, excluded from the spoken answer) — `reasoning_ab.py` showed it fixes the hard-set arithmetic (5/6 → 6/6) at a cost of ~4.5s to first token (thinking tokens generate before the first answer token).
+
+Wired into `chat.py` as `/think`: toggles the turn to the reasoning model (llama-swap hot-swaps, ~3.8s) and shows a `thinking…` indicator while it deliberates; the spoken answer format is unchanged. Design (from the wobble A/B): the wobble signal is in the *answer*, not the question, so the primary trigger is the explicit command — no pre-classification. A reactive layer (detect self-correction markers like "actually," "wait," in a cold answer and re-run with reasoning before speaking) is a possible later refinement.
+
 ### Known caveats
 
 - **First request costs ~2.7s** — llama-swap loads the model on demand. Keep it preloaded for real use.
 - **Number wobble** — at temp 0.3 the model still hallucinates numbers inconsistently (e.g. Elbrus height in feet: 21,871 in one run, 18,510 in another; true: ~18,510). Voice users will trust it. Candidate mitigations: lower temperature for factual Qs, or a numeric sanity check pass.
-- **Time guessing** — "what time is it?" gets a confident but fabricated time (e.g. "about 10:42 AM"), because `build_system()` injects the date but not the time. Decision (v3.1): keep date-only injection for now; the permanent fix is a **time/date tool call** (see Tools roadmap item) so the assistant checks rather than being told.
+- **Time guessing** — "what time is it?" used to get a confident but fabricated time, because `build_system()` injects the date but not the time. **Fixed**: `get_time` is now a registered tool (`tools.py`) — the model calls it and speaks the real time (any timezone via `zoneinfo`). Date-only injection stays for cheap date questions.
 - **Date awareness** — the model has no idea of the real date; `build_system()` injects "Today is <date>" at runtime (chat.py, bench.py, edge_cases.py all use it).
 
 ### Edge-case interrogation results (v2 prompt + date injection)
@@ -181,7 +187,7 @@ Researched before implementation (same approach as the TTS side). Sources: HF Op
 
 1. **Hands-free voice input** — Silero VAD + endpointing to drop the push-to-talk key (PTT is done: `chat.py --mic`, type `!`). Then barge-in. Re-test STT accuracy on real mic audio (`mic_samples/`) before committing to small.en — Parakeet TDT 0.6B v3 is the documented upgrade path, Nemotron 3.5 streaming if we go live-mic.
 2. **Full loop** — mic → VAD → STT → LLM (stream) → TTS, with barge-in (TTS side is ready: `chat.py --voice` synthesizes and plays each reply; `--stream-tts` gives per-sentence speak-while-generating for latency).
-3. **Tools / tool calling** — give the assistant actions: function calling via the OpenAI-compatible `tools` parameter (needs verification that gemma4-12b handles structured tool calls reliably), starting with simple utilities (get time/date, calculator, web search) and growing from there.
+3. **Tools / tool calling** — ✅ thin registry built (`tools.py`: `@tool` decorator, `TOOLS` list, `dispatch()`); `chat.py` `run_turn()` loops tool calls (accumulate → dispatch → feed result back → model speaks). **`get_time`** works end-to-end (verified: "what time is it?" → real time, any timezone). gemma4-12b function calling confirmed (returns proper `tool_calls`). **Next tools: web search (SearXNG, `localhost:8888`) + web crawl (Crawl4AI, `localhost:11235`)** — fixes the "no live access to news" limitation; both are existing local infra, so it's wrapping, not building. Still to verify: tool-calling *reliability* over many calls (one success ≠ proof) — a small A/B like the other harnesses.
 4. **Long/short-term memory** — short-term: conversation context beyond a single session; long-term: persistent facts/preferences about the user. Before implementing, research current best practices for memory in local LLM setups (e.g. Mem0, Letta/MemGPT, Graphiti, Zep, Cognee — and simpler DIY options like SQLite + embeddings or a rolling summary).
 5. **Optional: objective audio features** — librosa pitch-variance/pause stats as an LLM-independent signal for prosody tuning (correlate against the judge).
 

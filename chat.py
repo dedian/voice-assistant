@@ -6,7 +6,8 @@ Add --voice for Kokoro TTS. Default: whole-response synthesis (better cross-sent
 prosody, judged 15-0 over per-sentence streaming — see ab_streaming.py). Pass
 --stream-tts to synthesize per sentence as the LLM streams instead.
 
-Commands: /quit (exit), /reset (clear conversation), /prompt (show system prompt)
+Commands: /quit (exit), /reset (clear conversation), /prompt (show system prompt),
+/think (toggle the reasoning model — slower, better on hard multi-step questions).
 With --mic: type ! and Enter to speak a message instead of typing (push-to-talk).
 Tools (see tools.py): the model can call registered functions mid-turn; results are
 fed back so it phrases them for speech. Currently: get_time (date/time, any timezone).
@@ -22,6 +23,8 @@ import tools
 
 BASE = "http://localhost:8001/v1"
 MODEL = "gemma4-12b-gguf-noreasoning"
+MODEL_REASON = "gemma4-12b-gguf"  # reasoning variant, used when /think is on
+THINK = False  # toggled by /think
 SYSTEM_PROMPT_FILE = "system_prompt.txt"
 
 
@@ -32,7 +35,8 @@ def build_system(base: str) -> str:
 
 
 def _post_chat(messages):
-    payload = {"model": MODEL, "messages": messages, "temperature": 0.3}
+    payload = {"model": MODEL_REASON if THINK else MODEL,
+               "messages": messages, "temperature": 0.3}
     if tools.TOOLS:
         payload["tools"] = tools.tools_schema()
     return requests.post(f"{BASE}/chat/completions", json=payload, stream=True, timeout=120)
@@ -93,6 +97,8 @@ def run_turn(messages, on_sentence=None):
     messages so it can phrase them for speech; raw data is never shown to the user.
     """
     use_tools = bool(tools.TOOLS)
+    if THINK:
+        print("thinking… ", end="", flush=True)  # immediate feedback; covers the model-swap delay
     while True:
         if not use_tools:
             return stream_reply(messages, on_sentence=on_sentence)
@@ -177,10 +183,13 @@ def main():
                         help="input device index (default 13 = pipewire default)")
     parser.add_argument("--model", default="gemma4-12b-gguf-noreasoning",
                         help="model id at localhost:8001 (default: gemma4-12b-gguf-noreasoning)")
+    parser.add_argument("--think-model", default="gemma4-12b-gguf",
+                        help="reasoning model used when /think is on (default: gemma4-12b-gguf)")
     args = parser.parse_args()
 
-    global MODEL
+    global MODEL, MODEL_REASON, THINK
     MODEL = args.model
+    MODEL_REASON = args.think_model
 
     if args.mic:
         import threading
@@ -200,7 +209,7 @@ def main():
 
     mic_hint = ", mic: on (type ! to speak)" if args.mic else ""
     print(f"Chat with {MODEL} (prompt: {SYSTEM_PROMPT_FILE}, voice: {'on' if args.voice else 'off'}{mic_hint})")
-    print("Type /quit to exit, /reset to clear history.\n")
+    print("Type /quit to exit, /reset to clear history, /think to toggle reasoning.\n")
 
     while True:
         try:
@@ -219,6 +228,11 @@ def main():
             continue
         if user == "/prompt":
             print(system, "\n")
+            continue
+        if user == "/think":
+            THINK = not THINK
+            state = "ON  (harder questions; ~4-5s to first word, then it speaks)" if THINK else "off (fast mode)"
+            print(f"thinking: {state}\n")
             continue
         if user == "!":
             if not args.mic:
