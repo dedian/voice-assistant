@@ -8,6 +8,8 @@ prosody, judged 15-0 over per-sentence streaming — see ab_streaming.py). Pass
 
 Commands: /quit (exit), /reset (clear conversation), /prompt (show system prompt)
 With --mic: type ! and Enter to speak a message instead of typing (push-to-talk).
+Tools (see tools.py): the model can call registered functions mid-turn; results are
+fed back so it phrases them for speech. Currently: get_time (date/time, any timezone).
 """
 import argparse
 import json
@@ -15,6 +17,8 @@ import sys
 from datetime import date
 
 import requests
+
+import tools
 
 BASE = "http://localhost:8001/v1"
 MODEL = "gemma4-12b-gguf-noreasoning"
@@ -27,14 +31,76 @@ def build_system(base: str) -> str:
     return f"{base}\n\nToday is {today}."
 
 
+def _post_chat(messages):
+    payload = {"model": MODEL, "messages": messages, "temperature": 0.3}
+    if tools.TOOLS:
+        payload["tools"] = tools.tools_schema()
+    return requests.post(f"{BASE}/chat/completions", json=payload, stream=True, timeout=120)
+
+
+def run_turn(messages, on_sentence=None):
+    """One user turn: model may call tools (looped), then speaks a final answer.
+
+    Returns the spoken reply text. Tool results are fed back to the model as tool
+    messages so it can phrase them for speech; raw data is never shown to the user.
+    """
+    use_tools = bool(tools.TOOLS)
+    while True:
+        if not use_tools:
+            return stream_reply(messages, on_sentence=on_sentence)
+        r = _post_chat(messages)
+        tool_calls, content = [], []
+        for line in r.iter_lines():
+            if not line:
+                continue
+            line = line.decode()
+            if not line.startswith("data: "):
+                continue
+            data = line[6:]
+            if data.strip() == "[DONE]":
+                break
+            delta = json.loads(data).get("choices", [{}])[0].get("delta", {}) or {}
+            tcs = delta.get("tool_calls") or []
+            for tc in tcs:
+                i = tc.get("index", 0)
+                while len(tool_calls) <= i:
+                    tool_calls.append({"id": None, "type": "function",
+                                       "function": {"name": "", "arguments": ""}})
+                slot = tool_calls[i]
+                if tc.get("id"):
+                    slot["id"] = tc["id"]
+                fn = tc.get("function") or {}
+                if fn.get("name"):
+                    slot["function"]["name"] += fn["name"]
+                if fn.get("arguments"):
+                    slot["function"]["arguments"] += fn["arguments"]
+            c = delta.get("content")
+            if c:
+                content.append(c)
+                print(c, end="", flush=True)
+        text = "".join(content).strip()
+        real_calls = [tc for tc in tool_calls if tc["function"]["name"]]
+        if not real_calls:
+            print()
+            return text
+        # Model wants to call a tool: record the assistant turn, run tools, feed results back.
+        messages.append({"role": "assistant", "content": None, "tool_calls": real_calls})
+        for tc in real_calls:
+            name = tc["function"]["name"]
+            print(f"  [tool: {name} {tc['function']['arguments']}] ", end="", flush=True)
+            result, err = tools.dispatch(tc)
+            if err:
+                out = json.dumps({"error": err})
+                print("error")
+            else:
+                out = json.dumps(result)
+                print(out)
+            messages.append({"role": "tool", "tool_call_id": tc["id"], "content": out})
+
+
 def stream_reply(messages, on_sentence=None):
     """Stream a reply. Prints tokens as they arrive; calls on_sentence(text) per sentence."""
-    r = requests.post(
-        f"{BASE}/chat/completions",
-        json={"model": MODEL, "messages": messages, "stream": True, "temperature": 0.3},
-        stream=True,
-        timeout=120,
-    )
+    r = _post_chat(messages)
     r.raise_for_status()
     full = []
     buf = []
@@ -178,9 +244,9 @@ def main():
         print("assistant> ", end="", flush=True)
         try:
             if speaker and args.stream_tts:
-                reply = stream_reply(messages, on_sentence=speaker.say)
+                reply = run_turn(messages, on_sentence=speaker.say)
             else:
-                reply = stream_reply(messages)
+                reply = run_turn(messages)
                 if speaker:
                     speaker.say(reply)
         except Exception as e:

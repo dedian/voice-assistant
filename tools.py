@@ -1,0 +1,96 @@
+"""Tool registry for the voice assistant.
+
+Each tool is a plain Python function decorated with @tool(name, description, params).
+The decorator attaches an OpenAI-style JSON schema; TOOLS holds every registered tool.
+
+To add a tool: write a function that returns a dict (structured data), decorate it,
+and it's immediately available to the model. To send schemas to the API: tools_schema().
+To execute a call from the model: dispatch(tool_call) -> result string.
+
+Tool results are dicts so the LLM can phrase them for speech; raw data is never spoken.
+"""
+import json
+from datetime import datetime
+from zoneinfo import ZoneInfo
+
+TOOLS = []       # OpenAI-format schema dicts (sent to the API)
+_FUNCS = {}      # name -> python function (used for dispatch)
+
+
+def tool(name, description, parameters):
+    """Register a function as an OpenAI-style callable tool."""
+    def deco(fn):
+        _FUNCS[name] = fn
+        TOOLS.append({
+            "type": "function",
+            "function": {
+                "name": name,
+                "description": description,
+                "parameters": parameters,
+            },
+        })
+        return fn
+    return deco
+
+
+def tools_schema():
+    """The tool list in OpenAI function-calling format."""
+    return TOOLS
+
+
+@tool(
+    "get_time",
+    "Get the current date and time. Call this whenever the user asks what time, day, or date it is.",
+    {
+        "type": "object",
+        "properties": {
+            "timezone": {
+                "type": "string",
+                "description": (
+                    "IANA timezone name, e.g. 'America/Chicago' or 'Europe/London'. "
+                    "Leave empty to use the assistant's local time."
+                ),
+            }
+        },
+        "required": [],
+    },
+)
+def get_time(timezone=""):
+    tz_name = (timezone or "").strip() or _local_tz()
+    try:
+        now = datetime.now(ZoneInfo(tz_name))
+    except Exception:
+        # Unknown timezone name -> fall back to local so the tool never hard-fails.
+        now = datetime.now().astimezone()
+        tz_name = f"{tz_name} (unknown, used local)"
+    return {
+        "time": now.strftime("%I:%M %p").lstrip("0"),
+        "date": now.strftime("%A, %B %-d, %Y"),
+        "timezone": str(now.tzinfo),
+    }
+
+
+def _local_tz():
+    try:
+        return str(datetime.now().astimezone().tzinfo)
+    except Exception:
+        return "UTC"
+
+
+def dispatch(tool_call):
+    """Execute a tool call dict from the model. Returns (result_dict, error_str|None)."""
+    name = tool_call["function"]["name"]
+    fn = _FUNCS.get(name)
+    if fn is None:
+        return None, f"unknown tool: {name}"
+    try:
+        args = json.loads(tool_call["function"].get("arguments") or "{}")
+    except json.JSONDecodeError as e:
+        return None, f"bad arguments for {name}: {e}"
+    try:
+        result = fn(**args)
+    except TypeError as e:
+        return None, f"wrong arguments for {name}: {e}"
+    except Exception as e:  # tool must never crash the chat loop
+        return None, f"{name} failed: {e}"
+    return result, None
