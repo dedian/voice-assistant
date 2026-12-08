@@ -1,0 +1,235 @@
+# TODO / Cleanup & Bug-fix backlog
+
+Documented from the 2026-07-09 code review. Grouped by priority. Nothing here is
+fixed yet — this is the list to work through.
+
+## Stage 1 — networked assistant (implemented 2026-12)
+
+- [x] **`server.py`** — asyncio `websockets` server. `Brain` class holds one shared conversation
+      (system prompt, message history, classifier, `Synthesizer`). STT + TTS run server-side.
+      Streams text deltas (`on_token`) + TTS audio to the client. Every turn ends with `done`.
+      Handles `text` / `audio` / `cmd` / `stop` from clients.
+- [x] **`client.py`** — terminal thin client. Type a message or hold `!` (push-to-talk → STT).
+      Plays streamed TTS (queue-based `Player`), shows streamed text. `/reset` `/think`
+      `/prompt` `/voices`.
+- [x] **`web/index.html`** — browser client. Text input + hold-to-talk button (Web Audio capture
+      at 16 kHz), streamed transcript, TTS playback. `?host=&port=` to target the server.
+- [x] **Web client served over HTTPS (same port as the WS)** — `server.py` has a `process_request`
+      hook: plain HTTP (no `Upgrade: websocket` header) is served from `web/` (path-traversal-safe,
+      correct `Content-Type`/`Content-Length`); WebSocket handshakes return `None` and proceed.
+      One port, one process. Startup prints the LAN IP. (Gotcha: build clean `Response`s —
+      `respond()`'s `reject()` leaves a stale `Content-Length: 0` that truncates the body.)
+- [x] **TLS for the mic (secure context)** — browsers only expose `getUserMedia` in a secure
+      context, so the mic was dead over `http://<lan-ip>/` (`navigator.mediaDevices` undefined).
+      Fix: server serves over TLS by default with a **self-signed cert auto-generated** in `certs/`
+      via `openssl` (SAN includes localhost + 127.0.0.1 + current LAN IP; delete `certs/` if the IP
+      changes). `--no-tls` for plain ws://http (mic then only works from localhost). `client.py`
+      connects `wss://` (permissive ssl) by default; `web/index.html` picks `wss`/`ws` from
+      `location.protocol`. Phone flow: open `https://<server-ip>:8765/`, accept the self-signed
+      cert once, mic works.
+- [x] **`chat.py`** — `run_turn()` / `stream_reply()` gained an optional `on_token` callback
+      (backward-compatible) so the server can stream text deltas.
+- [x] **`tts.py`** — added a synthesis-only `Synthesizer` (no local playback) for the server.
+- [x] **Wire protocol** — JSON over WebSocket. Client→server: `text`, `audio` (b64 float32 16 kHz),
+      `cmd`, `stop`. Server→client: `text` (delta), `audio` (b64 float32 24 kHz + sample_rate),
+      `heard`, `tool`, `cmd_reply`, `error`, `done`. `max_size` = 16 MB on both ends (default 1 MB
+      too small for long TTS replies).
+- [x] **Bug found & fixed during e2e** — commands (`/think` etc.) sent `cmd_reply` but **no
+      `done`**, so clients draining-until-`done` hung. Fixed: every command turn now ends with
+      `done` (uniform protocol).
+- [x] **Web-client mic STT garbling (sample-rate mismatch) — fixed.** Symptom: voice chat from a
+      laptop/phone over the network recognized far worse than the local REPL. Root cause: the web
+      client does `new AudioContext({sampleRate:16000})` but browsers (notably **Firefox**) often
+      ignore that and run at the hardware rate (48 kHz). The client sent 48 kHz float32 that the
+      server's `transcribe()` (ndarray path) assumes is 16 kHz → audio 3× too fast → garbled
+      ("Leonardo da Vinci…" → "Liberal perfection is a quagot"). The local REPL was unaffected
+      because `record_ptt()` captures at the device rate and resamples to 16 kHz itself. Fix:
+      `web/index.html` now reports the context's **actual** `micCtx.sampleRate` in the `audio`
+      message (and the min-length threshold is rate-aware); `server.py` resamples to 16 kHz via
+      `_resample_to_16k()` (scipy `resample_poly`) before STT when `sample_rate != 16000`.
+      Protocol: `audio` now carries an optional `sample_rate` (default 16000). Verified: a 48 kHz
+      clip transcribes identically to the 16 kHz baseline when `sample_rate` is sent.
+- [x] **Web client `/` commands** — the browser client sent everything as `text`, so `/reset`
+      etc. went to the LLM (and polluted history). Now `sendText()` routes `/`-prefixed input as
+      a `cmd` message (first token = command, rest = args, mirroring `client.py`), and
+      `ws.onmessage` handles the `cmd_reply` response (styled `.sys`). Supports `/reset`,
+      `/think`, `/voices [name]`, `/prompt`. Verified e2e: `/reset` → `cmd_reply "(history
+      cleared)"` → `done`.
+- [ ] **Stage 2 (next)** — multi-client shared conversation, LLM request queue, multi-mic dedup,
+      token auth, mDNS discovery. See DESIGN.md.
+
+## High priority (affect correctness or UX in normal use)
+
+- [x] **TTS race condition** (`tts.py`) — ~~concurrent `generate` calls~~ **Verified not a
+      bug on re-read:** the real design is queue-based — `say()` only enqueues, and a single
+      background thread (`_run`) does all `self._pipe(...)` synthesis sequentially, so it's
+      already serialized. No code change needed. (The `set_voice` → `_voice` write is a benign
+      CPython-atomic string assignment.)
+
+- [x] **No audio feedback during tool execution** (`chat.py`) — FIXED: added `TOOL_PHRASE =
+      "Let me look that up."` and an `on_tool` callback to `run_turn`, called exactly once
+      before the first tool of a turn. Spoken (voice on) and printed (text log) so the silence
+      during search/crawl is filled. Works in both whole-response and `--stream-tts` modes.
+
+- [ ] **Unbounded context** (`chat.py`) — `messages` has no context-window management. A long
+      session will exceed the model's window; llama-swap will truncate or error.
+      *Fix:* track token count (approx `len(text)//4` or from `usage`); when over a threshold
+      (~80% of window), summarize or drop the oldest turns.
+
+- [x] **`faster-whisper` missing from requirements.txt** — FIXED: added
+      `faster-whisper==1.2.1` (version pinned from the working `.venv`) to the Voice section.
+
+## Weather tool (added 2026-12)
+
+- [x] **`get_weather` implemented** (`tools.py`) — Open-Meteo, hardcoded Rochester MN,
+      natural-language date resolution (ISO / relative / weekday), 16-day range support,
+      WMO-code → spoken-phrase mapping, graceful error dict. `system_prompt.txt` updated
+      to 3 tools. All paths verified through `dispatch()`.
+- [x] **Forecast accuracy vs Google/NWS** — **Verified accurate.** The tool now requests
+      `models=ncep_nbm_conus` (the NOAA National Blend of Models = the same blend NWS/Google
+      serve in the US), with a fallback to the auto best-match model if NBM is unavailable
+      (it's CONUS-only). Temps match NWS daytime highs within 1-3°F; precip tracks NWS
+      (Dec 12: 14% = 14% exact). The earlier "10-15° off + spurious precip" report was a
+      bug in the *reference data*: NWS `periods` returns day + night entries, and the
+      "highs" I'd compared against were actually the **nighttime lows** (29/31/26/35/26/24/23),
+      creating a phantom gap vs Open-Meteo's **highs**. Not a location or model issue.
+
+      *Open-Meteo model naming (for reference):* `ncep_nbm_conus`, `ncep_rrfs_conus` (84h only),
+      `ncep_hrrr_conus`, `ncep_gfs_seamless`. NAM (`nam_seamless`) is discontinued (end of
+      Nov 2026) — that's why the earlier `nam_seamless`/`hrrr_seamless` guesses failed.
+
+## Found during live testing (2026-12)
+
+- [x] **Crash after `/voices`: `'list' object has no attribute 'stream_tts'`** (`chat.py`) —
+      the `/voices` handler did `args = user.split(maxsplit=1)`, clobbering the argparse
+      Namespace `args` with a list. The next turn then hit `args.stream_tts` / `args.mic` and
+      crashed. **FIXED:** renamed the local to `parts`. Only one `args =` remains (the
+      `parse_args()`).
+
+## VAD + barge-in (hands-free voice input)
+
+- [x] **VAD landscape researched** (README: *Voice activity detection (VAD landscape, 2026)*).
+      Silero VAD v6 picked (MIT, ~2 MB, clean `pip install silero-vad` — venv already has
+      `torch` + `onnxruntime`, no compile; AUC 0.97 vs WebRTC 0.73). Barge-in reframed as the
+      three hard sub-problems (AEC / turn-taking / stop-fast); self-echo is the real risk,
+      not VAD accuracy. Endpointing params + AEC options documented.
+- [ ] **Phase 1 — hands-free capture (drop the `!` key, still half-duplex).** Continuous mic
+      monitor thread → Silero VAD → endpointing (trailing-silence ~600–900 ms, min-speech
+      ~250 ms, max-utterance ~12–15 s) → feed STT. Keep `!` PTT as fallback. Re-tune by ear
+      on real mic audio.
+- [ ] **Phase 2 — barge-in (full-duplex).** While TTS plays, run AEC on the mic using the
+      TTS reference (we have it for free) → **Option B: reference-signal subtraction**
+      (pure numpy, cross-correlation delay estimate). **Log the self-echo diagnostic**
+      (interrupt offset from TTS-start; 80–350 ms every turn = hearing itself). On confirmed
+      barge-in: flush the `Speaker` queue, stop the sounddevice stream, cancel the in-flight
+      LLM generation, and route the captured speech to STT. **Escalate to Option C**
+      (`aec-audio-processing`, WebRTC APM AEC3) if double-talk handling is too rough.
+
+## Search tool (recency / recall)
+
+- [x] **`web_search` only showed top 3 of ~91 results** (`tools.py`) — the good hits
+      (CBS, FOX 7, BBC) were sitting at positions 5-12 and got dropped; the top 3 were often
+      junk (Wikipedia "2026", NYT 2010). **FIXED:** `SEARCH_MAX_RESULTS = 10` (was a hardcoded
+      `[:3]`). ~770 tokens for 10 results — small.
+- [x] **No freshness control** — "recent"/"latest" queries returned stale "live" pages
+      (e.g. Nov 3 "live" results when it was Dec 8). **FIXED:** added optional `time_range`
+      param (day/week/month/year) passed to SearXNG. `time_range=month` on the Texas midterm
+      query surfaces "The Texas Midterm Election Results are..." / "List of key winners"
+      (final-results pages) instead of live pages. System prompt nudges the model to set it
+      for recency questions. SearXNG also returns a per-result `publishedDate` if finer
+      control is ever needed.
+
+## Medium (edge cases, silent failures, minor UX)
+
+- [ ] **`classify()` has no retry, 15s timeout** (`chat.py`) — if llama-swap is mid-swap
+      (2.7s+), the classifier fails → EASY → no thinking on a hard question. Fails open
+      (correct) but silently.
+      *Fix:* one retry on failure, or log a warning to stderr so the user knows routing
+      degraded.
+
+- [ ] **`/think` is one-way** (`chat.py`) — sets `think_override=True` permanently; no way to
+      go back to auto-routing.
+      *Fix:* make `/think` a toggle, or add `/nothink`.
+
+- [ ] **Date injected once at startup** (`chat.py`) — `build_system()` runs at startup; the
+      injected date goes stale if the session crosses midnight.
+      *Fix:* re-inject the date each turn, or check if it changed.
+
+- [ ] **6-tool-call cap silently drops the 7th** (`chat.py`) — if the model makes 7+ tool
+      calls in one turn, the 7th is lost with no signal.
+      *Fix:* speak or print a note when the cap is hit.
+
+- [ ] **`transcribe()` ignores its `sr` parameter** (`stt.py`) — signature takes `sr=16000`
+      but the faster-whisper call hardcodes `sr=16000`. A 44.1kHz array would be misread.
+      *Fix:* use the `sr` parameter in the call, or remove the parameter.
+
+- [ ] **`--prompt` file missing → crash** (`chat.py`) — `open(args.prompt).read()` raises
+      `FileNotFoundError` with no friendly message.
+      *Fix:* catch and print a clear error.
+
+- [ ] **TTS background thread is a daemon** (`tts.py`) — on Ctrl+C the thread is killed and
+      queued sentences are lost; the last sentence of a turn can be cut off on exit.
+      *Fix:* call `tts.stop()` (joins the thread) on clean exit.
+
+- [ ] **`web_search` truncates to top-5 / 300 chars** (`tools.py`) — the model can't get more
+      context from a search result without crawling; can force an unnecessary `web_crawl`.
+      *Fix:* consider returning more chars or a `--max-results` knob.
+
+- [ ] **`web_crawl` uses `only_main_content=True`** (`tools.py`) — sidebar/related content is
+      dropped; some pages have the answer in a sidebar.
+      *Fix:* make it a parameter, or default to False.
+
+- [ ] **`!` PTT may record from the wrong device** (`chat.py`) — `record_ptt(None)` opens the
+      system default, which may not be the headset. `--mic-device` fixes it, but the default
+      can be wrong.
+      *Fix:* document the default device clearly, or probe for the headset.
+
+## Low (maintainability, consistency, latent bugs)
+
+- [ ] **Duplicated streaming logic across ~8 scripts** — `bench.py`, `edge_cases.py`,
+      `model_ab.py`, `prompt_ab.py`, `reasoning_ab.py`, `classify_ab.py`, `wobble_ab.py`,
+      `gemma_ab.py`, `tool_reliability.py` each have their own `chat_stream`/`ask`/`call`
+      with slightly different signatures (some return ttft, some retry on 5xx, one uses
+      `urllib`).
+      *Fix:* extract a shared `llm_client.py` with a single `stream_chat()` + `ask()`.
+
+- [ ] **Hardcoded `BASE` URL and model names in every script** — `http://localhost:8001/v1`
+      and `gemma4-12b-gguf` appear in ~10 files.
+      *Fix:* shared config (env var or `config.py`).
+
+- [ ] **`classify_ab.py` duplicates `chat.py`'s `classify()` logic** — if routing changes in
+      chat.py, the harness must be updated in sync or it measures the wrong thing.
+      *Fix:* import the function from chat.py (or a shared module) instead of copying.
+
+- [ ] **`verbosity_probe.py` uses `urllib.request`** while every other script uses `requests`;
+      the `urllib` path doesn't handle 5xx retries.
+      *Fix:* switch to `requests` for consistency.
+
+- [ ] **`gemma_ab.py` imports from `model_ab.py` and `wobble_ab.py`** — fragile if those files
+      are renamed/moved.
+      *Fix:* move shared fixtures (KNOWLEDGE, QUESTIONS, markers) to a shared module.
+
+- [ ] **`statistics.mean` on an empty list → `ZeroDivisionError`** — in `prompt_ab.py`,
+      `model_ab.py`, etc., if a category has zero samples.
+      *Fix:* guard with `if rs else 0` or a safe-mean helper.
+
+- [ ] **`random.shuffle` without a seed** (`prosody_tune.py`, `judge_streaming.py`) — results
+      are non-reproducible.
+      *Fix:* accept a `--seed` argument.
+
+- [ ] **`tool_reliability.py` 5-tool-call cap (vs chat.py's 6)** — inconsistent, silently drops
+      the 6th.
+      *Fix:* match chat.py's cap and announce when hit.
+
+- [ ] **`model_ab.py` `correct()` false-negative risk** — marks an answer wrong if it contains
+      both a `good` and a `bad` string (e.g. "not Paris, it's London").
+      *Fix:* consider ordering or negation-aware matching.
+
+- [ ] **No package structure** — all files are flat; `from model_ab import ...` only works
+      because they're in the same directory. Fine now, but fragile for tests/reuse.
+      *Fix:* optional — add `__init__.py` / package layout if tests are added.
+
+- [ ] **requirements.txt comment slightly misleading** — `requests` is listed under "Core"
+      (system python3) but `chat.py`/`tools.py` in the venv also use it. Not a bug, but the
+      sectioning is confusing.
+      *Fix:* clarify the comment or move `requests` to a shared section.
