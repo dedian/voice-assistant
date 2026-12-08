@@ -10,12 +10,14 @@ To execute a call from the model: dispatch(tool_call) -> result string.
 Tool results are dicts so the LLM can phrase them for speech; raw data is never spoken.
 """
 import json
+import re
 import requests
-from datetime import datetime
+from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
 SEARXNG_URL = "http://localhost:8888"
 CRAWL4AI_URL = "http://localhost:11235"
+SEARCH_MAX_RESULTS = 10  # search hits handed to the model (was 3; more = better recall, small token cost)
 
 TOOLS = []       # OpenAI-format schema dicts (sent to the API)
 _FUNCS = {}      # name -> python function (used for dispatch)
@@ -83,25 +85,38 @@ def _local_tz():
 
 @tool(
     "web_search",
-    "Search the web. Use this for current events, recent news, or any fact you're not confident about or that may have changed. Returns the top results with titles and short snippets.",
+    "Search the web. Use this for current events, recent news, or any fact you're not confident about or that may have changed. Returns the top results with titles and short snippets. For 'recent'/'latest'/'this week'/'this month' questions, set time_range so the results are fresh.",
     {
         "type": "object",
         "properties": {
             "query": {
                 "type": "string",
                 "description": "A short search query — a few words, like a search-engine query.",
-            }
+            },
+            "time_range": {
+                "type": "string",
+                "enum": ["day", "week", "month", "year"],
+                "description": (
+                    "Optional. Restrict to results from this window. Use for recency: "
+                    "'recent'/'latest'/'today' -> day or week; 'this week' -> week; "
+                    "'this month' -> month; 'this year' -> year. Omit for general facts."
+                ),
+            },
         },
         "required": ["query"],
     },
 )
-def web_search(query=""):
+def web_search(query="", time_range=""):
     q = (query or "").strip()
     if not q:
         return {"query": q, "results": []}
-    r = requests.get(f"{SEARXNG_URL}/search", params={"q": q, "format": "json"}, timeout=15)
+    params = {"q": q, "format": "json"}
+    tr = (time_range or "").strip().lower()
+    if tr in ("day", "week", "month", "year"):
+        params["time_range"] = tr
+    r = requests.get(f"{SEARXNG_URL}/search", params=params, timeout=15)
     data = r.json()
-    top = data.get("results", [])[:3]
+    top = data.get("results", [])[:SEARCH_MAX_RESULTS]
     return {
         "query": q,
         "results": [
@@ -133,6 +148,143 @@ def web_crawl(url=""):
     data = r.json()
     md = data.get("markdown", "") or ""
     return {"url": u, "text": md[:2500]}
+
+
+# --- Weather (Open-Meteo: free, no API key, ~16-day forecast) ---
+# Hardcoded location for now: Rochester, MN.
+WEATHER_LAT, WEATHER_LON = 44.0216, -92.4699
+WEATHER_TZ = "America/Chicago"
+WEATHER_LABEL = "Rochester, MN"
+OPEN_METEO_URL = "https://api.open-meteo.com/v1/forecast"
+WEATHER_MAX_DAYS = 16  # forecast horizon; cap a span here so a wide range can't 400 the API
+# NBM CONUS is the NOAA National Blend of Models -- the same blend NWS/Google serve
+# in the US, so its temps and precip match theirs best. It's CONUS-only, so the
+# request falls back to the automatic best-match model if it's unavailable.
+WEATHER_MODELS = "ncep_nbm_conus"
+
+# WMO weather interpretation code -> short spoken-friendly phrase.
+_WMO = {
+    0: "clear and sunny", 1: "mainly clear", 2: "partly cloudy", 3: "overcast",
+    45: "foggy", 48: "foggy",
+    51: "light drizzle", 53: "drizzle", 55: "heavy drizzle",
+    56: "freezing drizzle", 57: "freezing drizzle",
+    61: "light rain", 63: "rain", 65: "heavy rain",
+    66: "freezing rain", 67: "freezing rain",
+    71: "light snow", 73: "snow", 75: "heavy snow", 77: "snow",
+    80: "rain showers", 81: "rain showers", 82: "heavy rain showers",
+    85: "snow showers", 86: "heavy snow showers",
+    95: "thunderstorms", 96: "thunderstorms with hail", 99: "thunderstorms with hail",
+}
+_WEEKDAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
+
+
+def _resolve_date(s, today):
+    """Resolve a model-supplied date to a YYYY-MM-DD string.
+
+    Accepts ISO dates, common relative words, and weekday names; falls back to
+    today on anything unparseable so the tool never hard-fails.
+    """
+    s = (s or "").strip().lower()
+    if not s or s in ("today", "now", "tonight"):
+        return today.isoformat()
+    if re.match(r"^\d{4}-\d{2}-\d{2}$", s):
+        return s
+    if s in ("tomorrow", "tom", "tmr"):
+        return (today + timedelta(days=1)).isoformat()
+    if s in ("day after tomorrow", "the day after tomorrow"):
+        return (today + timedelta(days=2)).isoformat()
+    if s == "yesterday":
+        return (today - timedelta(days=1)).isoformat()
+    if s == "this week":
+        return today.isoformat()
+    if s == "next week":
+        return (today + timedelta(days=7)).isoformat()
+    for i, name in enumerate(_WEEKDAYS):
+        if name in s or name[:3] in s:
+            return (today + timedelta(days=(i - today.weekday()) % 7)).isoformat()
+    for fmt in ("%m/%d/%Y", "%m/%d", "%B %d, %Y", "%B %d", "%b %d"):
+        try:
+            return datetime.strptime(s, fmt).date().isoformat()
+        except ValueError:
+            continue
+    return today.isoformat()
+
+
+@tool(
+    "get_weather",
+    "Weather forecast for Rochester, MN (no location argument needed). Use this whenever the "
+    "user asks about the weather, temperature, rain or chance of rain, wind, or what to wear. "
+    "This prompt states today's date; compute the target date(s) from it and pass ISO dates "
+    "(YYYY-MM-DD). For one day, pass start_date only. For a span (e.g. 'this week'), pass both "
+    "start_date and end_date (inclusive). With no arguments it returns today. Up to 16 days ahead.",
+    {
+        "type": "object",
+        "properties": {
+            "start_date": {
+                "type": "string",
+                "description": "First day, YYYY-MM-DD. Default: today. 'today'/'tomorrow' also accepted.",
+            },
+            "end_date": {
+                "type": "string",
+                "description": "Last day, YYYY-MM-DD, inclusive. Default: start_date.",
+            },
+        },
+        "required": [],
+    },
+)
+def get_weather(start_date="", end_date=""):
+    today = datetime.now(ZoneInfo(WEATHER_TZ)).date()
+    start = _resolve_date(start_date, today)
+    end = _resolve_date(end_date, today) if (end_date or "").strip() else start
+    if end < start:  # ISO strings compare lexicographically
+        start, end = end, start
+    start_d = datetime.strptime(start, "%Y-%m-%d").date()
+    end_d = datetime.strptime(end, "%Y-%m-%d").date()
+    max_end = start_d + timedelta(days=WEATHER_MAX_DAYS - 1)
+    clamped = end_d > max_end
+    if clamped:
+        end_d = max_end
+    params = {
+        "latitude": WEATHER_LAT, "longitude": WEATHER_LON,
+        "daily": "temperature_2m_max,temperature_2m_min,precipitation_probability_max,weathercode,windspeed_10m_max",
+        "timezone": WEATHER_TZ,
+        "temperature_unit": "fahrenheit", "wind_speed_unit": "mph",
+        "start_date": start, "end_date": end_d.isoformat(),
+    }
+    # Prefer the NWS blend (NBM CONUS); it's CONUS-only, so fall back to the
+    # automatic best-match model if it's unavailable for these coordinates.
+    data = None
+    for model in (WEATHER_MODELS, None):
+        p = dict(params)
+        if model:
+            p["models"] = model
+        try:
+            r = requests.get(OPEN_METEO_URL, params=p, timeout=15)
+            r.raise_for_status()
+            data = r.json()
+        except Exception:
+            continue
+        if (data.get("daily") or {}).get("time"):
+            break
+    d = (data or {}).get("daily")
+    if not d or "time" not in d:
+        reason = (data or {}).get("reason") or "couldn't reach the weather service"
+        return {"location": WEATHER_LABEL, "error": reason}
+    days = []
+    for i, day in enumerate(d["time"]):
+        days.append({
+            "date": day,
+            "weekday": datetime.strptime(day, "%Y-%m-%d").strftime("%A"),
+            "high_f": round(d["temperature_2m_max"][i]),
+            "low_f": round(d["temperature_2m_min"][i]),
+            "precip_chance_pct": d["precipitation_probability_max"][i],
+            "condition": _WMO.get(d["weathercode"][i], "mixed"),
+            "wind_mph": round(d["windspeed_10m_max"][i]),
+        })
+    out = {"location": WEATHER_LABEL, "days": days}
+    if clamped:
+        out["note"] = f"range capped at {WEATHER_MAX_DAYS} days (the forecast horizon)"
+    return out
 
 
 def dispatch(tool_call):
