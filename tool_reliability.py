@@ -75,14 +75,14 @@ def build_system():
     return p
 
 
-def run_once(q, sysp):
+def run_once(q, sysp, model):
     """One turn. Returns (tools_called, answer_text)."""
     msgs = [{"role": "system", "content": sysp}, {"role": "user", "content": q}]
     tools_called = []
     for _ in range(MAX_TOOL_TURNS):
         r = requests.post(
             BASE,
-            json={"model": MODEL, "messages": msgs, "temperature": 0.3,
+            json={"model": model, "messages": msgs, "temperature": 0.3,
                   "tools": tools.tools_schema(), "tool_choice": "auto",
                   "stream": False,
                   "chat_template_kwargs": {"enable_thinking": False}},
@@ -108,58 +108,81 @@ def passed(category, called):
     return req in called
 
 
+def short(m):
+    return m.replace("gemma4-", "").replace("-gguf", "")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--runs", type=int, default=3)
     ap.add_argument("--categories", default=None,
                     help="comma-separated subset, e.g. confident,multi (default: all)")
+    ap.add_argument("--models",
+                    default="gemma4-12b-gguf,gemma4-26b-a4b-gguf",
+                    help="comma-separated model IDs to A/B (default: 12b,26b)")
     args = ap.parse_args()
 
     cats = set(args.categories.split(",")) if args.categories else None
     active = [(q, c) for q, c in SET if cats is None or c in cats]
-
+    models = [m.strip() for m in args.models.split(",") if m.strip()]
     sysp = build_system()
-    try:
-        run_once("What's 1 plus 1?", sysp)  # warm-up
-    except Exception:
-        pass
 
-    results = []
-    print(f"Tool reliability  |  model={MODEL}  |  runs={args.runs}"
-          + (f"  |  categories={args.categories}" if args.categories else ""))
-    print()
+    all_results = {}
+    for model in models:
+        try:
+            run_once("What's 1 plus 1?", sysp, model)  # warm-up (also triggers swap)
+        except Exception:
+            pass
+        print(f"\n{'='*64}\nMODEL {model}\n{'='*64}")
+        results = []
+        for q, category in active:
+            print(f"[{category}] {q}")
+            q_results = []
+            for i in range(args.runs):
+                try:
+                    called, ans = run_once(q, sysp, model)
+                except Exception as e:
+                    called, ans = [f"ERROR:{e}"], ""
+                ok = passed(category, called)
+                q_results.append({"tools": called, "pass": ok, "answer": ans[:200]})
+                print(f"  run{i+1}: {called or '[]'}  {'PASS' if ok else 'FAIL'}  {ans[:70]}")
+            n_pass = sum(1 for r in q_results if r["pass"])
+            print(f"  -> {n_pass}/{args.runs}\n")
+            results.append({"question": q, "category": category,
+                            "n_pass": n_pass, "runs": q_results})
+        all_results[model] = results
+
+    # ---- per-model summary ----
+    print("\n" + "=" * 64)
+    for model in models:
+        results = all_results[model]
+        total = sum(r["n_pass"] for r in results)
+        grand = sum(len(r["runs"]) for r in results)
+        print(f"\n{model}: OVERALL {total}/{grand}")
+        for cat in CAT_ORDER:
+            sub = [r for r in results if r["category"] == cat]
+            if sub:
+                tp = sum(r["n_pass"] for r in sub)
+                tg = sum(len(r["runs"]) for r in sub)
+                print(f"    {cat:12s}: {tp}/{tg}")
+
+    # ---- side-by-side on the overconfidence categories ----
+    print("\n" + "=" * 64)
+    print("SIDE-BY-SIDE  (overconfidence categories: confident + multi)")
+    print("=" * 64)
     for q, category in active:
-        print(f"[{category}] {q}")
-        q_results = []
-        for i in range(args.runs):
-            try:
-                called, ans = run_once(q, sysp)
-            except Exception as e:
-                called, ans = [f"ERROR:{e}"], ""
-            ok = passed(category, called)
-            q_results.append({"tools": called, "pass": ok, "answer": ans[:200]})
-            print(f"  run{i+1}: {called or '[]'}  {'PASS' if ok else 'FAIL'}  {ans[:70]}")
-        n_pass = sum(1 for r in q_results if r["pass"])
-        print(f"  -> {n_pass}/{args.runs}\n")
-        results.append({"question": q, "category": category,
-                        "n_pass": n_pass, "runs": q_results})
+        if category not in ("confident", "multi"):
+            continue
+        print(f"\n[{category}] {q}")
+        for model in models:
+            rec = next((r for r in all_results[model] if r["question"] == q), None)
+            if not rec:
+                continue
+            marks = " ".join("P" if r["pass"] else "F" for r in rec["runs"])
+            print(f"  {short(model):16s}: {marks}   {rec['runs'][0]['answer'][:60]}")
 
-    total = sum(r["n_pass"] for r in results)
-    grand = sum(len(r["runs"]) for r in results)
-    print("=" * 60)
-    print(f"OVERALL tool-selection: {total}/{grand}")
-    for cat in CAT_ORDER:
-        sub = [r for r in results if r["category"] == cat]
-        if sub:
-            tp = sum(r["n_pass"] for r in sub)
-            tg = sum(len(r["runs"]) for r in sub)
-            print(f"  {cat:12s}: {tp}/{tg}")
-    crawl = sum(1 for r in results for run in r["runs"] if "web_crawl" in run["tools"])
-    print(f"  (secondary) web_crawl fired {crawl} runs")
-
-    json.dump({"model": MODEL, "runs": args.runs,
-               "categories": args.categories, "results": results,
-               "overall": [total, grand]},
+    json.dump({"runs": args.runs, "categories": args.categories,
+               "models": {m: all_results[m] for m in models}},
               open("tool_reliability_results.json", "w"), indent=2)
     print("\nsaved -> tool_reliability_results.json")
 
