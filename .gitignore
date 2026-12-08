@@ -2,3 +2,5 @@
 __pycache__/
 *.pyc
 test_output.wav
+certs/
+# auto-generated self-signed TLS — server.py regenerates it on startup

@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>voice assistant</title>
+<style>
+  :root { --bg:#111418; --panel:#1a1f26; --txt:#e8e8ea; --dim:#8a94a0; --acc:#4ea1ff; --rec:#ff5a5a; }
+  * { box-sizing: border-box; }
+  html, body { margin:0; height:100%; background:var(--bg); color:var(--txt);
+               font:16px/1.5 system-ui, sans-serif; }
+  #app { display:flex; flex-direction:column; height:100%; max-width:760px; margin:0 auto; }
+  header { padding:10px 14px; display:flex; align-items:center; gap:10px;
+           border-bottom:1px solid #2a313b; background:var(--panel); }
+  #status { font-size:13px; color:var(--dim); }
+  #status.on { color:#5ad07a; } #status.rec { color:var(--rec); } #status.busy { color:var(--acc); }
+  #log { flex:1; overflow-y:auto; padding:14px; }
+  .turn { margin-bottom:14px; }
+  .who { font-size:12px; text-transform:uppercase; letter-spacing:.05em; color:var(--dim); margin-bottom:2px; }
+  .body { white-space:pre-wrap; }
+  .you .body { color:var(--txt); } .asst .body { color:#cfe3ff; }
+  .heard { color:var(--dim); font-style:italic; }
+  .sys .body { color:var(--dim); font-style:italic; }
+  #bar { display:flex; gap:10px; padding:12px 14px; border-top:1px solid #2a313b;
+         background:var(--panel); align-items:center; }
+  #ptt { flex:0 0 auto; width:64px; height:64px; border-radius:50%; border:none; cursor:pointer;
+         background:var(--acc); color:#06121f; font-size:22px; touch-action:none; user-select:none; }
+  #ptt.rec { background:var(--rec); color:#fff; }
+  #ptt:disabled { opacity:.4; cursor:default; }
+  #row { flex:1; display:flex; gap:8px; }
+  #text { flex:1; background:#0d1117; color:var(--txt); border:1px solid #2a313b;
+          border-radius:10px; padding:12px 14px; font:inherit; }
+  #send { border:none; background:var(--acc); color:#06121f; border-radius:10px;
+          padding:0 18px; font-size:15px; cursor:pointer; }
+  #send:disabled { opacity:.4; cursor:default; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <span id="status">connecting…</span>
+  </header>
+  <div id="log"></div>
+  <div id="bar">
+    <button id="ptt" title="hold to talk">🎤</button>
+    <div id="row">
+      <input id="text" placeholder="type, or hold 🎤 to talk · try /reset" autocomplete="off"
+        title="Commands: /reset clear history · /think toggle reasoning · /voices [name] list/change voice · /prompt show system prompt">
+      <button id="send">send</button>
+    </div>
+  </div>
+</div>
+<script>
+// Host/port default to the machine serving this page on 8765; override with
+// ?host=...&port=... in the URL (e.g. file://.../index.html?host=192.168.1.5&port=8765).
+const _p = new URLSearchParams(location.search);
+const HOST = _p.get("host") || location.hostname || "localhost";
+const PORT = _p.get("port") || 8765;
+// Match the page's security context: an https:// page connects wss://, an
+// http:// or file:// page connects ws://. (The mic needs a secure context,
+// i.e. the https page.)
+const WS_PROTO = location.protocol === "https:" ? "wss" : "ws";
+const ws = new WebSocket(`${WS_PROTO}://${HOST}:${PORT}`);
+const log = document.getElementById("log");
+const status = document.getElementById("status");
+const ptt = document.getElementById("ptt");
+const textIn = document.getElementById("text");
+const sendBtn = document.getElementById("send");
+
+let audioCtx = new AudioContext();
+let busy = false;   // a turn is in flight
+let cur = null;     // current assistant turn node
+let playing = new Set();   // in-flight TTS BufferSource nodes (for barge-in)
+
+function setStatus(t, cls) { status.textContent = t; status.className = cls || ""; }
+function scroll() { log.scrollTop = log.scrollHeight; }
+function addTurn(who, label) {
+  const d = document.createElement("div"); d.className = "turn " + who;
+  d.innerHTML = `<div class="who">${label}</div><div class="body"></div>`;
+  log.appendChild(d); scroll();
+  return d.querySelector(".body");
+}
+function f32toB64(f32) {
+  const bytes = new Uint8Array(f32.buffer, f32.byteOffset, f32.byteLength);
+  let bin = ""; const CH = 0x8000;
+  for (let i = 0; i < bytes.length; i += CH)
+    bin += String.fromCharCode.apply(null, bytes.subarray(i, i + CH));
+  return btoa(bin);
+}
+function playAudio(b64, sampleRate) {
+  const bin = atob(b64), arr = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+  const f32 = new Float32Array(arr.buffer);
+  const buf = audioCtx.createBuffer(1, f32.length, sampleRate);
+  buf.copyToChannel(f32, 0);
+  const src = audioCtx.createBufferSource();
+  src.buffer = buf; src.connect(audioCtx.destination);
+  src.onended = () => playing.delete(src);
+  playing.add(src);
+  src.start();
+}
+function stopPlayback() {
+  for (const src of playing) { try { src.stop(); } catch (e) {} }
+  playing.clear();
+}
+
+ws.onopen = () => { setStatus("connected", "on"); ptt.disabled = false; };
+ws.onclose = () => { setStatus("disconnected", "rec"); };
+ws.onerror = () => setStatus("connection error", "rec");
+
+ws.onmessage = (ev) => {
+  const m = JSON.parse(ev.data);
+  if (m.type === "text") {
+    if (!cur) cur = addTurn("asst", "assistant");
+    cur.textContent += m.text; scroll();
+  } else if (m.type === "audio") {
+    playAudio(m.data, m.sample_rate);
+  } else if (m.type === "heard") {
+    const b = addTurn("you", "heard"); b.textContent = m.text || "(silence)";
+    b.classList.add("heard"); scroll();
+  } else if (m.type === "cmd_reply") {
+    const b = addTurn("sys", "assistant"); b.textContent = m.text; scroll();
+  } else if (m.type === "error") {
+    if (!cur) cur = addTurn("asst", "assistant");
+    cur.textContent += " [error: " + m.error + "]"; scroll();
+  } else if (m.type === "done") {
+    cur = null; busy = false; sendBtn.disabled = false;
+    if (status.textContent === "thinking…") setStatus("connected", "on");
+  }
+};
+function sendTurn(payload) {
+  if (busy) return;
+  busy = true; cur = null; sendBtn.disabled = true;
+  stopPlayback();   // barge-in: cut off any still-playing TTS before the new turn
+  setStatus("thinking…", "busy");
+  ws.send(JSON.stringify(payload));
+}
+function sendText() {
+  const t = textIn.value.trim();
+  if (!t) return;
+  const b = addTurn("you", "you"); b.textContent = t; scroll();
+  textIn.value = "";
+  let payload;
+  if (t.startsWith("/")) {
+    // command: first token = command, rest = args (mirrors client.py)
+    const i = t.search(/\s/);
+    payload = i === -1
+      ? { type: "cmd", cmd: t, args: "" }
+      : { type: "cmd", cmd: t.slice(0, i), args: t.slice(i).trim() };
+  } else {
+    payload = { type: "text", text: t };
+  }
+  sendTurn(payload);
+}
+sendBtn.onclick = sendText;
+textIn.addEventListener("keydown", (e) => { if (e.key === "Enter") sendText(); });
+
+// ---- push-to-talk (hold to record, release to send) ----
+// The mic pipeline (AudioContext + capture node) is set up ONCE and kept alive
+// between holds, so re-talking is instant and we don't re-prompt for permission.
+// Capturing is toggled separately; `wantTalk` tracks whether the user is still
+// holding, so a release that lands *while the permission prompt is up* doesn't
+// clobber a start (the original bug: pointerup ran cleanup before getUserMedia
+// resolved, nulling micCtx mid-start).
+let micCtx = null, micSource = null, micProc = null;
+let micReady = false, capturing = false, wantTalk = false;
+let micChunks = [];
+
+async function ensureMic() {
+  if (micReady) return;
+  micCtx = new AudioContext({ sampleRate: 16000 });
+  const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+  micSource = micCtx.createMediaStreamSource(stream);
+  micProc = micCtx.createScriptProcessor(4096, 1, 1);
+  micProc.onaudioprocess = (e) => {
+    if (capturing) micChunks.push(new Float32Array(e.inputBuffer.getChannelData(0)));
+  };
+  micSource.connect(micProc); micProc.connect(micCtx.destination);
+  micReady = true;
+  if (micCtx.state === "suspended") await micCtx.resume();
+}
+function beginCapture() {
+  micChunks = []; capturing = true;
+  ptt.classList.add("rec"); setStatus("listening…", "rec");
+}
+function endCapture() {
+  if (!capturing) return;
+  capturing = false;
+  ptt.classList.remove("rec");
+  const total = micChunks.reduce((s, c) => s + c.length, 0);
+  const out = new Float32Array(total); let off = 0;
+  for (const c of micChunks) { out.set(c, off); off += c.length; }
+  micChunks = [];
+  // Report the context's ACTUAL sample rate: browsers often ignore the
+  // {sampleRate:16000} request and run at the hardware rate (e.g. 48k). The
+  // server resamples to 16k before STT, so recognition stays clean either way.
+  const sr = micCtx ? micCtx.sampleRate : 16000;
+  const minSamples = Math.round(0.1 * sr);  // ignore captures shorter than ~0.1s
+  if (total > minSamples && !busy)
+    sendTurn({ type: "audio", data: f32toB64(out), sample_rate: sr });
+  else setStatus("connected", "on");
+}
+ptt.addEventListener("pointerdown", async (e) => {
+  e.preventDefault();
+  wantTalk = true;
+  try {
+    await ensureMic();
+    if (wantTalk && !capturing) beginCapture();
+  } catch (err) { setStatus("mic: " + err.message, "rec"); }
+});
+ptt.addEventListener("pointerup", () => { wantTalk = false; endCapture(); });
+ptt.addEventListener("pointercancel", () => { wantTalk = false; endCapture(); });
+</script>
+</body>
+</html>

@@ -91,3 +91,35 @@ class Speaker:
         self._q.join()
         if self._thread:
             self._thread.join()
+
+
+class Synthesizer:
+    """Kokoro synthesis only — no local playback.
+
+    The networked server (server.py) uses this to produce audio it sends to
+    clients over the wire, instead of Speaker (which synthesizes AND plays
+    locally on the server's own speakers). Reuses Speaker's device picking +
+    pipeline load. synthesize() is blocking (it runs the Kokoro pipeline), so
+    callers run it in a thread/executor.
+    """
+
+    def __init__(self, voice="af_heart", lang="a", device="auto"):
+        from kokoro import KPipeline  # lazy: import is slow
+
+        self._voice = voice
+        self._lang = lang
+        self._device = pick_device(device)
+        print(f"[tts] loading Kokoro on {self._device} (voice: {self._voice})...", flush=True)
+        self._pipe = KPipeline(repo_id=REPO_ID, lang_code=lang, device=self._device)
+
+    @property
+    def voice(self):
+        return self._voice
+
+    def set_voice(self, voice: str):
+        self._voice = voice
+
+    def synthesize(self, text: str) -> np.ndarray:
+        """text -> float32 mono at SAMPLE_RATE (no playback)."""
+        gen = self._pipe(text, voice=self._voice)
+        return np.concatenate([c for _, _, c in gen])

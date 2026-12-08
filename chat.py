@@ -28,6 +28,7 @@ MODEL = "gemma4-12b-gguf"  # one model for everything; thinking toggled per-requ
 THINK = False  # /think: force reasoning on every message (bypass the classifier)
 ENABLE_THINKING = False  # set per-turn in main(): True if classifier says HARD (or /think forced)
 THINK_PHRASE = "Let me think about that."  # spoken (voice on) / printed (voice off) while thinking
+TOOL_PHRASE = "Let me look that up."  # spoken (voice on) / printed (voice off) while tools run
 SYSTEM_PROMPT_FILE = "system_prompt.txt"
 CLASSIFY_PROMPT_FILE = "classifier_prompt.txt"
 CLASSIFY_PROMPT = open(CLASSIFY_PROMPT_FILE).read().strip()
@@ -123,16 +124,22 @@ def _flush(buf, on_sentence):
     return buf
 
 
-def run_turn(messages, on_sentence=None):
+def run_turn(messages, on_sentence=None, on_tool=None, on_token=None):
     """One user turn: model may call tools (looped), then speaks a final answer.
+
+    on_token, if given, is called with each content delta as it arrives (the
+    networked server uses this to stream text to a client; the REPL passes None).
 
     Returns the spoken reply text. Tool results are fed back to the model as tool
     messages so it can phrase them for speech; raw data is never shown to the user.
+    on_tool, if given, is called once before the first tool runs — a spoken bridge so
+    the user isn't left in silence while a search/crawl takes several seconds.
     """
     use_tools = bool(tools.TOOLS)
+    announced_tool = False
     while True:
         if not use_tools:
-            return stream_reply(messages, on_sentence=on_sentence)
+            return stream_reply(messages, on_sentence=on_sentence, on_token=on_token)
         r = _post_chat(messages)
         r.raise_for_status()
         tool_calls, content, buf = [], [], []
@@ -154,6 +161,8 @@ def run_turn(messages, on_sentence=None):
             if c:
                 content.append(c)
                 print(c, end="", flush=True)
+                if on_token:
+                    on_token(c)
                 buf.append(c)
                 buf = _flush(buf, on_sentence)
         text = "".join(content).strip()
@@ -164,7 +173,11 @@ def run_turn(messages, on_sentence=None):
                 on_sentence(tail)
             print()
             return text
-        # Model wants to call a tool: record the assistant turn, run tools, feed results back.
+        # Model wants to call a tool: announce it once (spoken bridge), record the
+        # assistant turn, run tools, feed results back.
+        if not announced_tool and on_tool:
+            on_tool()
+            announced_tool = True
         messages.append({"role": "assistant", "content": None, "tool_calls": real_calls})
         for tc in real_calls:
             name = tc["function"]["name"]
@@ -182,8 +195,9 @@ def run_turn(messages, on_sentence=None):
         # model + llama.cpp, so no incremental accumulation is needed.)
 
 
-def stream_reply(messages, on_sentence=None):
-    """Stream a reply. Prints tokens as they arrive; calls on_sentence(text) per sentence."""
+def stream_reply(messages, on_sentence=None, on_token=None):
+    """Stream a reply. Prints tokens as they arrive; calls on_sentence(text) per sentence.
+    on_token, if given, is called with each content delta (for networked streaming)."""
     r = _post_chat(messages)
     r.raise_for_status()
     full, buf = [], []
@@ -192,6 +206,8 @@ def stream_reply(messages, on_sentence=None):
         if content:
             full.append(content)
             print(content, end="", flush=True)
+            if on_token:
+                on_token(content)
             buf = _flush([content] + buf, on_sentence)
     tail = "".join(buf).strip()
     if on_sentence and tail:
@@ -285,10 +301,10 @@ def main():
             if not speaker:
                 print("(voice is off — restart with --voice)")
                 continue
-            args = user.split(maxsplit=1)
-            if len(args) > 1 and args[1] in VOICES:
-                speaker.set_voice(args[1])
-                speaker.say(f"Voice set to {args[1]}. How do I sound now?")
+            parts = user.split(maxsplit=1)
+            if len(parts) > 1 and parts[1] in VOICES:
+                speaker.set_voice(parts[1])
+                speaker.say(f"Voice set to {parts[1]}. How do I sound now?")
                 speaker.wait()
                 continue
             print("Available voices (current marked with *):")
@@ -318,11 +334,15 @@ def main():
             if speaker:
                 speaker.say(say_phrase)  # async: plays during the think, fills the silence
             print(f"{say_phrase} ", end="", flush=True)  # always show in the text log
+        def _on_tool():
+            if speaker:
+                speaker.say(TOOL_PHRASE)
+            print(f"{TOOL_PHRASE} ", end="", flush=True)
         try:
             if speaker and args.stream_tts:
-                reply = run_turn(messages, on_sentence=speaker.say)
+                reply = run_turn(messages, on_sentence=speaker.say, on_tool=_on_tool)
             else:
-                reply = run_turn(messages)
+                reply = run_turn(messages, on_tool=_on_tool)
                 if speaker:
                     speaker.say(reply)
         except Exception as e:
