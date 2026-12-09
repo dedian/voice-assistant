@@ -160,14 +160,34 @@ def run_turn(messages, on_sentence=None, on_tool=None, on_token=None):
         tool_calls, content, buf = [], [], []
         for delta, _ in _iter_deltas(r):
             for tc in delta.get("tool_calls") or []:
-                i = tc.get("index", 0)
-                while len(tool_calls) <= i:
+                fn = tc.get("function") or {}
+                idx = tc.get("index")
+                if idx is not None:
+                    # OpenAI streaming: the index identifies which tool call
+                    # this fragment belongs to.
+                    i = idx
+                    while len(tool_calls) <= i:
+                        tool_calls.append({"id": None, "type": "function",
+                                           "function": {"name": "", "arguments": ""}})
+                elif tc.get("id"):
+                    # A tool call carrying an id but no index is a NEW call, not
+                    # a continuation. llama-swap's non-streaming body returns the
+                    # whole tool_calls array at once with no index field; keying
+                    # on index (defaulting to 0) would merge every parallel call
+                    # into one slot and concatenate their names/arguments.
                     tool_calls.append({"id": None, "type": "function",
                                        "function": {"name": "", "arguments": ""}})
+                    i = len(tool_calls) - 1
+                else:
+                    # Streaming continuation fragment (arguments only, no
+                    # id/index): append to the most recent slot.
+                    if not tool_calls:
+                        tool_calls.append({"id": None, "type": "function",
+                                           "function": {"name": "", "arguments": ""}})
+                    i = len(tool_calls) - 1
                 slot = tool_calls[i]
                 if tc.get("id"):
                     slot["id"] = tc["id"]
-                fn = tc.get("function") or {}
                 if fn.get("name"):
                     slot["function"]["name"] += fn["name"]
                 if fn.get("arguments"):
@@ -206,8 +226,9 @@ def run_turn(messages, on_sentence=None, on_tool=None, on_token=None):
                 print(out)
             messages.append({"role": "tool", "tool_call_id": tc["id"], "content": out})
         # Loop back: ask the model again with the tool result in context, so it can
-        # phrase the answer for speech. (Tool calls arrive as one chunk with this
-        # model + llama.cpp, so no incremental accumulation is needed.)
+        # phrase the answer for speech. (Parallel tool calls may arrive as one
+        # non-streaming chunk with no index field; the accumulator above keeps
+        # each id-bearing call in its own slot.)
 
 
 def stream_reply(messages, on_sentence=None, on_token=None):
