@@ -210,13 +210,68 @@ def _resolve_date(s, today):
     return today.isoformat()
 
 
+def _fetch_daily(params):
+    """Query Open-Meteo, preferring the NWS NBM CONUS blend, falling back to the automatic
+    best-match model. Returns the parsed JSON dict (or {} if unreachable/empty)."""
+    for model in (WEATHER_MODELS, None):
+        p = dict(params)
+        if model:
+            p["models"] = model
+        try:
+            r = requests.get(OPEN_METEO_URL, params=p, timeout=15)
+            r.raise_for_status()
+            data = r.json()
+        except Exception:
+            continue
+        if (data.get("daily") or {}).get("time"):
+            return data
+    return {}
+
+
+def _day_record(d, i):
+    """One day's record, or None if that day is beyond the model's data horizon (nulls)."""
+    hi = d["temperature_2m_max"][i]
+    lo = d["temperature_2m_min"][i]
+    if hi is None or lo is None:
+        return None
+    wind = d["windspeed_10m_max"][i]
+    return {
+        "date": d["time"][i],
+        "weekday": datetime.strptime(d["time"][i], "%Y-%m-%d").strftime("%A"),
+        "high_f": round(hi),
+        "low_f": round(lo),
+        "precip_chance_pct": d["precipitation_probability_max"][i],
+        "condition": _WMO.get(d["weathercode"][i], "mixed"),
+        "wind_mph": round(wind) if wind is not None else None,
+    }
+
+
+def _data_horizon(today, max_end):
+    """Last calendar day with forecast data within today..max_end (for 'beyond horizon' notes)."""
+    params = {
+        "latitude": WEATHER_LAT, "longitude": WEATHER_LON,
+        "daily": "temperature_2m_max", "timezone": WEATHER_TZ,
+        "start_date": today.isoformat(), "end_date": max_end.isoformat(),
+    }
+    d = (_fetch_daily(params) or {}).get("daily")
+    if not d:
+        return "unknown"
+    last = None
+    for i in range(len(d["time"])):
+        if d["temperature_2m_max"][i] is not None:
+            last = d["time"][i]
+    return last or "today"
+
+
 @tool(
     "get_weather",
     "Weather forecast for Rochester, MN (no location argument needed). Use this whenever the "
     "user asks about the weather, temperature, rain or chance of rain, wind, or what to wear. "
     "This prompt states today's date; compute the target date(s) from it and pass ISO dates "
     "(YYYY-MM-DD). For one day, pass start_date only. For a span (e.g. 'this week'), pass both "
-    "start_date and end_date (inclusive). With no arguments it returns today. Up to 16 days ahead.",
+    "start_date and end_date (inclusive). With no arguments it returns today. Reliable up to "
+    "~10 days ahead (model-dependent); the tool reports the actual available range, so a date "
+    "beyond the data horizon is reported as such rather than failing.",
     {
         "type": "object",
         "properties": {
@@ -240,10 +295,16 @@ def get_weather(start_date="", end_date=""):
         start, end = end, start
     start_d = datetime.strptime(start, "%Y-%m-%d").date()
     end_d = datetime.strptime(end, "%Y-%m-%d").date()
-    max_end = start_d + timedelta(days=WEATHER_MAX_DAYS - 1)
+    # The forecast horizon is measured from TODAY (a latent bug had it from start_date).
+    max_end = today + timedelta(days=WEATHER_MAX_DAYS - 1)
     clamped = end_d > max_end
     if clamped:
         end_d = max_end
+    if start_d > max_end:  # entirely beyond the hard cap
+        horizon = _data_horizon(today, max_end)
+        return {"location": WEATHER_LABEL, "days": [],
+                "note": f"{start} is beyond the {WEATHER_MAX_DAYS}-day forecast cap; the model's "
+                        f"data currently ends {horizon}. Ask again closer to the date."}
     params = {
         "latitude": WEATHER_LAT, "longitude": WEATHER_LON,
         "daily": "temperature_2m_max,temperature_2m_min,precipitation_probability_max,weathercode,windspeed_10m_max",
@@ -251,39 +312,30 @@ def get_weather(start_date="", end_date=""):
         "temperature_unit": "fahrenheit", "wind_speed_unit": "mph",
         "start_date": start, "end_date": end_d.isoformat(),
     }
-    # Prefer the NWS blend (NBM CONUS); it's CONUS-only, so fall back to the
-    # automatic best-match model if it's unavailable for these coordinates.
-    data = None
-    for model in (WEATHER_MODELS, None):
-        p = dict(params)
-        if model:
-            p["models"] = model
-        try:
-            r = requests.get(OPEN_METEO_URL, params=p, timeout=15)
-            r.raise_for_status()
-            data = r.json()
-        except Exception:
-            continue
-        if (data.get("daily") or {}).get("time"):
-            break
-    d = (data or {}).get("daily")
+    data = _fetch_daily(params)
+    d = data.get("daily")
     if not d or "time" not in d:
-        reason = (data or {}).get("reason") or "couldn't reach the weather service"
+        reason = data.get("reason") or "couldn't reach the weather service"
         return {"location": WEATHER_LABEL, "error": reason}
     days = []
-    for i, day in enumerate(d["time"]):
-        days.append({
-            "date": day,
-            "weekday": datetime.strptime(day, "%Y-%m-%d").strftime("%A"),
-            "high_f": round(d["temperature_2m_max"][i]),
-            "low_f": round(d["temperature_2m_min"][i]),
-            "precip_chance_pct": d["precipitation_probability_max"][i],
-            "condition": _WMO.get(d["weathercode"][i], "mixed"),
-            "wind_mph": round(d["windspeed_10m_max"][i]),
-        })
+    last_with_data = None
+    for i in range(len(d["time"])):
+        rec = _day_record(d, i)
+        if rec:  # skip days beyond the model's data horizon (nulls)
+            days.append(rec)
+            last_with_data = rec["date"]
     out = {"location": WEATHER_LABEL, "days": days}
+    notes = []
     if clamped:
-        out["note"] = f"range capped at {WEATHER_MAX_DAYS} days (the forecast horizon)"
+        notes.append(f"range capped at {WEATHER_MAX_DAYS} days (the forecast horizon)")
+    if not days:
+        horizon = _data_horizon(today, max_end)
+        notes.append(f"no forecast data for {start} through {end_d.isoformat()}; the model's "
+                     f"data currently ends {horizon}. Ask again once the date is within ~10 days.")
+    elif last_with_data and last_with_data < end_d.isoformat():
+        notes.append(f"forecast available through {last_with_data}; later requested dates had no data yet")
+    if notes:
+        out["note"] = " ".join(notes)
     return out
 
 

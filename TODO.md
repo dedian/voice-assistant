@@ -97,6 +97,18 @@ fixed yet — this is the list to work through.
       *Open-Meteo model naming (for reference):* `ncep_nbm_conus`, `ncep_rrfs_conus` (84h only),
       `ncep_hrrr_conus`, `ncep_gfs_seamless`. NAM (`nam_seamless`) is discontinued (end of
       Nov 2026) — that's why the earlier `nam_seamless`/`hrrr_seamless` guesses failed.
+- [x] **Beyond-horizon dates crashed / misreported** (`tools.py`) — NBM CONUS returns `null`
+      for days beyond ~10 days out, and `round(None)` crashed → the tool errored → the model
+      told the user the date was "out of range" (it wasn't a model bug; gemma called the tool
+      correctly, it just got handed an error). Fixes: (1) handle nulls per-day and report the
+      *actual* data horizon (e.g. "the model's data currently ends 2026-12-19"); (2) the
+      forecast-horizon clamp was measured from `start_date` instead of today — fixed. Tool
+      description now says "~10 days ahead (model-dependent)" instead of "16 days." Verified
+      through `chat.run_turn()`: a follow-up "Dec 21st" now answers "the data only goes as far
+      as December 19th right now." Also caught a latent decorator-placement bug: helpers
+      inserted between `@tool(...)` and `def get_weather` re-targeted the decorator onto the
+      first helper (so `dispatch` called the helper, not `get_weather`) — helpers now sit
+      *above* the decorator.
 
 ## Found during live testing (2026-12)
 
