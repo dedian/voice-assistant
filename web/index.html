@@ -222,16 +222,20 @@ function sendTurn(payload) {
 function sendText() {
   const t = textIn.value.trim();
   if (!t) return;
-  const b = addTurn("you", "you"); b.textContent = t; scroll();
   textIn.value = "";
   let payload;
   if (t.startsWith("/")) {
+    // Commands get no `user` echo from the server, so render them here.
+    const b = addTurn("you", "you"); b.textContent = t; scroll();
     // command: first token = command, rest = args (mirrors client.py)
     const i = t.search(/\s/);
     payload = i === -1
       ? { type: "cmd", cmd: t, args: "" }
       : { type: "cmd", cmd: t.slice(0, i), args: t.slice(i).trim() };
   } else {
+    // Plain text: the server broadcasts a `user` echo to EVERY client (the
+    // origin included), so do NOT render optimistically here — that would
+    // double-post. The echo renders it once, same as the terminal client.
     payload = { type: "text", text: t };
   }
   sendTurn(payload);
