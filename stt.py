@@ -1,7 +1,8 @@
 """STT: faster-whisper transcription (CPU, int8).
 
-Model: small.en by default (244MB, ~10-20x realtime on 8 cores). Override with
-STT_MODEL env var (e.g. "medium", "turbo" for large-v3-turbo).
+Model: turbo (large-v3-turbo) by default — most noise-robust (halves WER at low
+SNR vs small.en), ~1.6GB, still fast on CPU int8. Override with STT_MODEL env
+var (e.g. "small.en" for a lighter ~244MB model, "medium", "large-v3").
 
 Usage:
     .venv/bin/python stt.py                        # benchmark on ab_streaming WAVs (known ground truth)
@@ -18,7 +19,8 @@ from faster_whisper import WhisperModel
 from scipy.io import wavfile
 from scipy.signal import resample_poly
 
-DEFAULT_MODEL = os.environ.get("STT_MODEL", "small.en")
+DEFAULT_MODEL = os.environ.get("STT_MODEL", "turbo")
+BEAM_SIZE = int(os.environ.get("STT_BEAM_SIZE", "5"))  # 1=fastest, 5=more accurate
 DEVICE = "cpu"
 COMPUTE = "int8"
 TARGET_SR = 16000  # faster-whisper expects 16kHz float32 mono when given an array
@@ -60,13 +62,33 @@ def load_wav(path: str) -> np.ndarray:
     return data.astype(np.float32)
 
 
-def transcribe(audio, size: str = DEFAULT_MODEL) -> tuple[str, float, float]:
-    """audio: WAV path or float32 16kHz mono ndarray. Returns (text, elapsed, duration)."""
+def _normalize_peak(audio: np.ndarray, target: float = 0.85) -> np.ndarray:
+    """Boost quiet recordings up to a target peak so small.en doesn't drop words.
+
+    Only ever amplifies (never shrinks already-loud audio), so a quiet laptop
+    mic is brought up to a usable level without amplifying the noise floor of a
+    loud one. This is the fix for "low mic gain -> dropped words."
+    """
+    peak = float(np.abs(audio).max()) if audio.size else 0.0
+    if peak < 1e-6 or peak >= target:
+        return audio
+    return (audio * (target / peak)).astype(np.float32)
+
+
+def transcribe(audio, size: str = DEFAULT_MODEL, normalize: bool = True) -> tuple[str, float, float]:
+    """audio: WAV path or float32 16kHz mono ndarray. Returns (text, elapsed, duration).
+
+    normalize (default True) peak-normalizes quiet audio up to ~0.85 so low mic
+    gain doesn't cost words; pass normalize=False to disable.
+    """
     if isinstance(audio, (str, os.PathLike)):
         audio = load_wav(audio)
+    audio = np.asarray(audio, dtype=np.float32)
+    if normalize:
+        audio = _normalize_peak(audio)
     model = get_model(size)
     t0 = time.time()
-    segments, info = model.transcribe(audio, language="en", beam_size=1,
+    segments, info = model.transcribe(audio, language="en", beam_size=BEAM_SIZE,
                                      vad_filter=False, condition_on_previous_text=False)
     text = " ".join(s.text.strip() for s in segments)
     return text, time.time() - t0, info.duration
