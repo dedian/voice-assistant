@@ -2,6 +2,7 @@
 """Kokoro TTS speaker: sentence queue, background synthesis, playback via sounddevice."""
 import os
 import queue
+import re
 import threading
 import warnings
 
@@ -25,6 +26,33 @@ VOICES = [
 
 
 MIN_FREE_VRAM = 4 * 1024**3  # Kokoro-82M is tiny (~0.5GB); 4GB free is plenty of headroom
+
+
+_EMOJI = re.compile(
+    "[\U0001F000-\U0001FAFF\U00002600-\U000027BF"
+    "\U0001F1E6-\U0001F1FF\u2B00-\u2BFF\uFE0F]"
+)
+
+
+def speakable(text: str) -> str:
+    """Strip markdown/emoji so Kokoro doesn't read formatting aloud.
+
+    Backstop for models that ignore the 'no markdown' prompt rule (qwen4
+    especially). Keeps the words, drops the markup.
+    """
+    text = re.sub(r"```.*?```", " ", text, flags=re.S)   # code blocks
+    text = re.sub(r"`([^`]*)`", r"\1", text)              # inline code
+    text = re.sub(r"^#{1,6}\s*", "", text, flags=re.M)    # headings
+    text = re.sub(r"^\s*[-*•]\s+", "", text, flags=re.M)  # bullets
+    text = re.sub(r"^\s*(\d+)[.)]\s+", r"\1, ", text, flags=re.M)  # numbered lists
+    text = re.sub(r"\[([^\]]+)\]\(([^)]+)\)", r"\1", text)         # links -> anchor text
+    text = re.sub(r"\*\*(.+?)\*\*", r"\1", text)          # bold
+    text = re.sub(r"\*(.+?)\*", r"\1", text)              # italic
+    text = re.sub(r"__(.+?)__", r"\1", text)
+    text = re.sub(r"(?<!\w)_(.+?)_(?!\w)", r"\1", text)   # italic underscores
+    text = _EMOJI.sub("", text)
+    text = re.sub(r"[ \t]+", " ", text)
+    return text.strip()
 
 
 def pick_device(prefer: str = "auto") -> str:
@@ -81,7 +109,7 @@ class Speaker:
         self._voice = voice
 
     def say(self, text: str):
-        self._q.put(text)
+        self._q.put(speakable(text))
 
     def wait(self):
         self._q.join()
@@ -121,5 +149,5 @@ class Synthesizer:
 
     def synthesize(self, text: str) -> np.ndarray:
         """text -> float32 mono at SAMPLE_RATE (no playback)."""
-        gen = self._pipe(text, voice=self._voice)
+        gen = self._pipe(speakable(text), voice=self._voice)
         return np.concatenate([c for _, _, c in gen])
