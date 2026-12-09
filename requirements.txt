@@ -7,6 +7,8 @@ sounddevice==0.5.6
 scipy==1.18.1
 numpy==2.5.5
 faster-whisper==1.2.1   # push-to-talk STT (stt.py, mic_test.py, chat.py --mic)
+silero-vad==6.3         # hands-free VAD (vad.py, server.py) — torch comes in via kokoro
+onnxruntime==1.32.0     # ONNX backend for silero-vad
 
 # Setup (uv-managed venv, Python 3.12 — system 3.14 breaks kokoro's spacy dep):
 #   uv venv --python 3.12 .venv

@@ -27,6 +27,9 @@ Wire protocol (JSON over WebSocket):
     {"type":"text","text":"..."}              typed text
     {"type":"audio","data":<b64 float32 mono>,"sample_rate":<int, optional>}
         push-to-talk (server resamples to 16 kHz before STT)
+    {"type":"chunk","data":<b64 float32 mono>,"sample_rate":<int, optional>}
+        hands-free mic stream; server-side Silero VAD + endpointing (vad.py)
+        turns it into whole utterances, handled like push-to-talk audio
     {"type":"cmd","cmd":"/reset|/prompt|/think|/voices","args":"..."}
     {"type":"stop"}                           (barge-in; real effect later)
   server -> client:
@@ -37,7 +40,8 @@ Wire protocol (JSON over WebSocket):
     {"type":"text","text":<delta>,"origin":"...","name":"..."}  streamed reply
     {"type":"audio","data":<b64 float32 24k>,"sample_rate":24000}  TTS (origin only)
     {"type":"heard","text":"...","elapsed":0.3,"origin":"...","name":"..."}
-    {"type":"deduped","text":"..."}           dropped as a multi-mic duplicate
+    {"type":"deduped","text":"...","reason":"duplicate|echo"}
+        dropped as a multi-mic duplicate or as the assistant's own voice
     {"type":"tool","name":"..."}
     {"type":"cmd_reply","text":"..."}
     {"type":"busy"}                           queue full, turn dropped
@@ -65,6 +69,7 @@ import http
 import json
 import math
 import os
+import re
 import secrets
 import socket
 import ssl
@@ -82,6 +87,7 @@ from websockets.datastructures import Headers
 from websockets.http11 import Response
 
 import chat
+import vad
 from stt import get_model, transcribe
 from tts import SAMPLE_RATE, Synthesizer, VOICES
 
@@ -233,6 +239,7 @@ class Brain:
     MAX_PENDING = 3        # queued turns over this -> busy
     DEDUP_WINDOW = 10.0    # seconds a transcript stays "recent" for dedup
     DEDUP_RATIO = 0.85     # fuzzy-match threshold for multi-mic dedup
+    ECHO_RATIO = 0.75      # word-overlap vs last spoken turn that counts as echo
     HISTORY_TAIL = 20      # non-system messages sent to a late joiner
 
     def __init__(self, voice="af_heart", tts_device="auto", model="qwen4-35b-a3b-gguf"):
@@ -248,6 +255,7 @@ class Brain:
         self.queue: asyncio.Queue[Job] = asyncio.Queue()
         self.in_turn = False
         self.recent: list[tuple[float, str]] = []   # (monotonic, transcript)
+        self._spoken: list[str] = []  # what the assistant spoke last turn (echo guard)
         self._name_n = 0
 
     # --- client registry / broadcast -------------------------------------
@@ -297,6 +305,55 @@ class Brain:
         self.recent.append((now, text))
         return False
 
+    def _is_self_echo(self, text: str) -> bool:
+        """True if the transcript is mostly what the assistant just spoke.
+
+        Guards the loop where a mic hears the assistant's voice from another
+        device's speakers and submits it back as a user turn (the speaking
+        device itself is gated client-side while its own TTS plays). The
+        reference is everything spoken last turn (thinking/tool phrases +
+        reply), so a captured fragment of any of it still matches.
+        """
+        spoken = " ".join(self._spoken)
+        if not spoken:
+            return False
+        # Single-char tokens are noise ("p.m." -> p, m vs "pm"); drop them.
+        words = [w for w in re.findall(r"[a-z0-9']+", text.lower()) if len(w) > 1]
+        if len(words) < 4:
+            return False
+        ref = {w for w in re.findall(r"[a-z0-9']+", spoken.lower()) if len(w) > 1}
+        return sum(w in ref for w in words) / len(words) >= self.ECHO_RATIO
+
+    # --- captured utterance (PTT or VAD endpoint) ---------------------------
+
+    async def handle_utterance(self, client: Client, audio: np.ndarray, loop):
+        """STT one captured utterance; dedup; submit as a text turn."""
+        heard, elapsed, _dur = await loop.run_in_executor(None, transcribe, audio)
+        heard = heard.strip()
+        print(f"[stt] {elapsed:.2f}s: {heard!r} (from {client.name})", flush=True)
+        await self._send(client, {"type": "heard", "text": heard,
+                                  "elapsed": round(elapsed, 2),
+                                  **self._origin(client)})
+        if not heard:
+            await self._send(client, {"type": "done", **self._origin(client)})
+            return
+        if self._is_duplicate(heard):
+            # Another device already asked this (multi-mic echo).
+            print(f"[dedup] dropped near-duplicate: {heard[:50]!r} "
+                  f"(from {client.name})", flush=True)
+            await self._send(client, {"type": "deduped", "text": heard,
+                                      "reason": "duplicate"})
+            await self._send(client, {"type": "done", **self._origin(client)})
+            return
+        if self._is_self_echo(heard):
+            print(f"[echo] dropped self-echo: {heard[:50]!r} (from {client.name})",
+                  flush=True)
+            await self._send(client, {"type": "deduped", "text": heard,
+                                      "reason": "echo"})
+            await self._send(client, {"type": "done", **self._origin(client)})
+            return
+        await self.submit(Job("text", client, text=heard))
+
     # --- turn queue ---------------------------------------------------------
 
     async def submit(self, job: Job):
@@ -332,6 +389,7 @@ class Brain:
         client = job.client
         loop = asyncio.get_running_loop()
         origin = self._origin(client)
+        self._spoken = []   # reset the echo-guard reference for this turn
         self.messages.append({"role": "user", "content": job.text})
         await self._broadcast({"type": "user", "text": job.text, **origin})
 
@@ -347,6 +405,7 @@ class Brain:
 
         if chat.ENABLE_THINKING:
             say = phrase or chat.THINK_PHRASE
+            self._spoken.append(say)
             await self._speak(client, say, loop)
             await self._broadcast({"type": "text", "text": say + " ", **origin})
 
@@ -354,6 +413,7 @@ class Brain:
             send_sync({"type": "text", "text": tok, **origin})
 
         def on_tool():
+            self._spoken.append(chat.TOOL_PHRASE)
             audio = self.synth.synthesize(chat.TOOL_PHRASE)  # blocking, in worker thread
             asyncio.run_coroutine_threadsafe(
                 self._send(client, {"type": "audio", "data": _b64(audio),
@@ -370,6 +430,7 @@ class Brain:
             await self._send(client, {"type": "done", **origin})
             return
         self.messages.append({"role": "assistant", "content": reply or ""})
+        self._spoken.append(reply or "")
         if reply:
             await self._speak(client, reply, loop)
         await self._send(client, {"type": "done", **origin})
@@ -409,6 +470,7 @@ class Brain:
 
 async def handle_client(ws, brain: Brain, client: Client):
     loop = asyncio.get_running_loop()
+    gate: vad.VadGate | None = None   # lazy: only streaming clients pay for it
     print(f"[client] connected: {client.name} ({client.id})", flush=True)
     brain.add_client(client)
 
@@ -435,29 +497,21 @@ async def handle_client(ws, brain: Brain, client: Client):
                 user = (msg.get("text") or "").strip()
                 if user:
                     await brain.submit(Job("text", client, text=user))
-            elif t == "audio":
+            elif t in ("audio", "chunk"):
                 audio = np.frombuffer(base64.b64decode(msg["data"]), np.float32)
                 sr = int(msg.get("sample_rate", 16000))
                 if sr != 16000:
                     audio = _resample_to_16k(audio, sr)
                     print(f"[client] resampled {sr}Hz -> 16000Hz ({len(audio)} samples)",
                           flush=True)
-                heard, elapsed, _dur = await loop.run_in_executor(None, transcribe, audio)
-                heard = heard.strip()
-                await brain._send(client, {"type": "heard", "text": heard,
-                                           "elapsed": round(elapsed, 2),
-                                           **brain._origin(client)})
-                if not heard:
-                    await brain._send(client, {"type": "done", **brain._origin(client)})
-                    continue
-                if brain._is_duplicate(heard):
-                    # Another device already asked this (multi-mic echo).
-                    print(f"[dedup] dropped near-duplicate: {heard[:50]!r} "
-                          f"(from {client.name})", flush=True)
-                    await brain._send(client, {"type": "deduped", "text": heard})
-                    await brain._send(client, {"type": "done", **brain._origin(client)})
-                    continue
-                await brain.submit(Job("text", client, text=heard))
+                if t == "audio":
+                    await brain.handle_utterance(client, audio, loop)
+                else:
+                    # Hands-free: per-connection VAD gate yields whole utterances.
+                    if gate is None:
+                        gate = vad.VadGate()
+                    for utt in gate.feed(audio):
+                        await brain.handle_utterance(client, utt, loop)
             elif t == "cmd":
                 await brain.submit(Job("cmd", client, cmd=msg.get("cmd", ""),
                                        args=(msg.get("args") or "").strip()))

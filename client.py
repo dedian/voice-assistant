@@ -2,9 +2,11 @@
 """Stage 2: terminal thin client for the networked voice assistant.
 
 Connects to server.py over WebSocket. Text is the primary interface: type a
-message (or push-to-talk with !), the reply streams in as text and is spoken
-(TTS audio comes back from the server and is played here). The server does
-STT/LLM/TTS; this client only captures the mic and plays audio.
+message (or speak with --mic: hands-free capture streams the mic to the
+server's VAD, and ! stays as a push-to-talk fallback), the reply streams in
+as text and is spoken (TTS audio comes back from the server and is played
+here). The server does STT/VAD/LLM/TTS; this client only captures the mic
+and plays audio.
 
 Multi-client (Stage 2): the server broadcasts the shared conversation, so
 this client also shows what OTHER devices say/heard. TTS audio only arrives
@@ -38,6 +40,7 @@ class Player:
 
     def __init__(self):
         self._q = queue.Queue()
+        self._playing = False   # last item still sounding (sd.wait not returned)
         self._thread = threading.Thread(target=self._run, daemon=True)
         self._thread.start()
 
@@ -48,12 +51,20 @@ class Player:
                 self._q.task_done()
                 break
             audio, sr = item
+            self._playing = True
             try:
                 sd.play(audio, sr)
                 sd.wait()
             except Exception as e:
                 print(f"[play] {e}")
+            finally:
+                self._playing = False
             self._q.task_done()
+
+    @property
+    def busy(self) -> bool:
+        """True while anything is queued or still sounding (half-duplex gate)."""
+        return not self._q.empty() or self._playing
 
     def play(self, audio, sr):
         self._q.put((audio, sr))
@@ -69,6 +80,63 @@ class Player:
 def _audio(msg):
     audio = np.frombuffer(base64.b64decode(msg["data"]), np.float32)
     return audio, msg.get("sample_rate", 24000)
+
+
+class MicStream:
+    """Hands-free capture: continuous mic audio streamed to the server as
+    `chunk` messages; the server's Silero VAD (vad.py) does the endpointing.
+
+    Half-duplex: audio is dropped while this client's own TTS is playing or
+    one of our turns is in flight — otherwise the mic would hear us answer
+    our own question and submit it back.
+    """
+
+    def __init__(self, ws, loop, term, device):
+        self._ws, self._loop, self._term = ws, loop, term
+        self._device = device
+        self._q: queue.Queue = queue.Queue()
+        self._stop = threading.Event()
+        self.ptt = False   # PTT recording owns the mic; pause streaming
+
+    def start(self):
+        def cb(indata, frames, t, status):
+            self._q.put(indata[:, 0].copy())
+        self._stream = sd.InputStream(samplerate=16000, channels=1, dtype="float32",
+                                      blocksize=1600, device=self._device, callback=cb)
+        self._stream.start()
+        self._thread = threading.Thread(target=self._run, daemon=True)
+        self._thread.start()
+
+    def _run(self):
+        while not self._stop.is_set():
+            try:
+                block = self._q.get(timeout=0.2)
+            except queue.Empty:
+                continue
+            if self.ptt or self._term.pending or self._term.player.busy:
+                # Gated: drain stale audio so we don't dump old speech later.
+                while not self._q.empty():
+                    try:
+                        self._q.get_nowait()
+                    except queue.Empty:
+                        break
+                continue
+            payload = json.dumps({"type": "chunk", "sample_rate": 16000,
+                                  "data": base64.b64encode(
+                                      np.ascontiguousarray(block).tobytes()).decode()})
+            try:
+                asyncio.run_coroutine_threadsafe(
+                    self._ws.send(payload), self._loop).result(timeout=5)
+            except Exception:
+                return   # ws closed / loop gone
+
+    def stop(self):
+        self._stop.set()
+        try:
+            self._stream.stop()
+            self._stream.close()
+        except Exception:
+            pass
 
 
 class Term:
@@ -131,8 +199,9 @@ class Term:
                     print(f"\n[heard] {self._peer(msg)}{msg.get('text', '')}  "
                           f"({msg.get('elapsed', 0):.1f}s)")
             elif t == "deduped":
-                print(f"(dropped as duplicate of a recent question: "
-                      f"{msg.get('text', '')})")
+                why = ("self-echo" if msg.get("reason") == "echo"
+                       else "duplicate of a recent question")
+                print(f"(dropped as {why}: {msg.get('text', '')})")
             elif t == "tool":
                 print(f"  [tool: {msg.get('name', '')}]", end=" ", flush=True)
             elif t == "busy":
@@ -164,7 +233,12 @@ async def amain(args):
 
     async with websockets.connect(url, max_size=16 * 2**20,
                                   ssl=None if args.no_tls else ssl_ctx) as ws:
-        hint = "Type /quit to exit" + (", ! to speak" if args.mic else "") + ".\n"
+        mic = None
+        if args.mic:
+            mic = MicStream(ws, asyncio.get_running_loop(), term, args.mic_device)
+            mic.start()
+        hint = "Type /quit to exit" + (
+            ", ! push-to-talk; mic is live (hands-free)" if args.mic else "") + ".\n"
         print(hint)
         recv_task = asyncio.create_task(term.recv_loop(ws))
         try:
@@ -183,12 +257,17 @@ async def amain(args):
                     if not args.mic:
                         print("(mic is off — restart with --mic)")
                         continue
+                    if mic:
+                        mic.ptt = True   # hands-free stream pauses for the hold
                     try:
                         from stt import record_ptt
                         audio = await asyncio.to_thread(record_ptt, args.mic_device)
                     except (KeyboardInterrupt, EOFError):
                         print("\n(cancelled)")
                         continue
+                    finally:
+                        if mic:
+                            mic.ptt = False
                     term.pending = True
                     await ws.send(json.dumps({
                         "type": "audio",
@@ -204,6 +283,8 @@ async def amain(args):
                 else:
                     await ws.send(json.dumps({"type": "text", "text": user}))
         finally:
+            if mic:
+                mic.stop()
             recv_task.cancel()
             try:
                 await recv_task
@@ -216,7 +297,8 @@ def main():
     parser.add_argument("--host", default=HOST)
     parser.add_argument("--port", default=DEFAULT_PORT)
     parser.add_argument("--mic", action="store_true",
-                        help="push-to-talk: type ! to speak (STT runs on the server)")
+                        help="enable the mic: hands-free streaming (server-side "
+                             "VAD); ! stays as a push-to-talk fallback")
     parser.add_argument("--mic-device", type=int, default=13,
                         help="input device index (default 13 = pipewire default)")
     parser.add_argument("--no-tls", action="store_true",

@@ -129,10 +129,16 @@ fixed yet — this is the list to work through.
       `torch` + `onnxruntime`, no compile; AUC 0.97 vs WebRTC 0.73). Barge-in reframed as the
       three hard sub-problems (AEC / turn-taking / stop-fast); self-echo is the real risk,
       not VAD accuracy. Endpointing params + AEC options documented.
-- [ ] **Phase 1 — hands-free capture (drop the `!` key, still half-duplex).** Continuous mic
-      monitor thread → Silero VAD → endpointing (trailing-silence ~600–900 ms, min-speech
-      ~250 ms, max-utterance ~12–15 s) → feed STT. Keep `!` PTT as fallback. Re-tune by ear
-      on real mic audio.
+- [x] **Phase 1 — hands-free capture (keep `!` as fallback, still half-duplex).** Done (2026-12):
+      `vad.py` (Silero VAD v6 ONNX + endpointing state machine: trailing-silence 700 ms,
+      min-speech 250 ms, max-utterance 15 s, 200 ms pre-roll) behind a new `chunk` wire
+      message; the server runs one lazy `VadGate` per connection. Clients stream the mic
+      (`client.py --mic` continuous monitor; `web/index.html` 👂 toggle), gated half-duplex
+      while own TTS plays / own turn is in flight. Self-echo guard drops mic-heard assistant
+      audio (`deduped reason=echo`, word containment vs last spoken turn). Verified mic-free:
+      `experiments/test_vad.py` (4/4) + `experiments/test_handsfree_e2e.py` (streamed TTS
+      speech → STT → tool → reply; echo of the assistant's own utterance dropped).
+      **Remaining: re-tune params by ear on real mic audio.**
 - [ ] **Phase 2 — barge-in (full-duplex).** While TTS plays, run AEC on the mic using the
       TTS reference (we have it for free) → **Option B: reference-signal subtraction**
       (pure numpy, cross-correlation delay estimate). **Log the self-echo diagnostic**

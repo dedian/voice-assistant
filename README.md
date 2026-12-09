@@ -6,14 +6,14 @@ A locally hosted voice assistant built around a fast LLM. Built in small, verifi
 
 ```
 mic → VAD → STT → LLM → TTS → speaker
-   (PTT ✅) (next)      │          │
-                       │          └── done (Kokoro, whole-response)
-                       └── done (faster-whisper small.en, push-to-talk)
+   (✅)   (✅)    │          │
+                 │          └── done (Kokoro, whole-response)
+                 └── done (faster-whisper; hands-free or PTT)
 ```
 
 - **LLM**: `qwen4-35b-a3b-gguf` via llama-swap, OpenAI-compatible API at `http://localhost:8001` (default since Gemma issues; `--model gemma4-12b-gguf` still available)
-- **STT**: faster-whisper `small.en` (done, CPU int8, push-to-talk; Parakeet TDT 0.6B v3 = documented upgrade path)
-- **VAD**: Silero VAD v6 (researched ✅ — see VAD landscape below; hands-free + barge-in = next)
+- **STT**: faster-whisper `small.en` (done, CPU int8, hands-free + PTT; Parakeet TDT 0.6B v3 = documented upgrade path)
+- **VAD**: Silero VAD v6 (done ✅ — server-side `vad.py`, hands-free half-duplex live; barge-in = next)
 - **TTS**: Kokoro-82M (done, CPU, whole-response by default)
 - **Reach**: today = single terminal REPL (`chat.py`). Target = **networked, multi-device** (phones / laptop / desktop / smart speaker on the LAN) — see **`DESIGN.md`**.
 
@@ -29,10 +29,11 @@ data/results live under `experiments/`.
 | File | Purpose |
 |---|---|
 | `server.py` | Networked assistant server: WebSocket + HTTPS on one port (8765), serves `web/index.html`, TLS by default (`--no-tls` to disable) |
-| `client.py` | Terminal client: PTT (`!`) → STT → server → streamed TTS playback; permissive SSL for the self-signed cert |
+| `client.py` | Terminal client: hands-free mic streaming (server-side VAD) + `!` PTT fallback; streamed TTS playback; permissive SSL for the self-signed cert |
 | `chat.py` | Chat engine + REPL: multi-turn, streaming, tool loop via `run_turn()` (used by both REPL and server). Commands: `/quit`, `/reset`, `/prompt`, `/think`, `/voices`. Per-model thinking-flag gate (`ENABLE_THINKING_MODELS`) |
 | `tools.py` | Tool registry (`@tool` decorator): `get_time`, `web_search` (SearXNG), `web_crawl` (Crawl4AI), `get_weather` (Open-Meteo, Rochester MN) |
 | `stt.py` | faster-whisper STT: `transcribe()`, `record_ptt()` (push-to-talk), peak-normalize + beam search; zero-VRAM CPU int8 |
+| `vad.py` | Streaming Silero VAD v6 (ONNX) + endpointing state machine: `VadGate.feed(chunk)` → finished utterances for hands-free capture |
 | `tts.py` | Kokoro-82M speaker: `Synthesizer` class (used by server) + sentence queue/REPL playback via sounddevice |
 | `web/index.html` | Browser client (mic capture, barge-in, chat UI) served by `server.py` over the same port as the WS |
 | `system_prompt.txt` | Current best system prompt |
@@ -53,7 +54,7 @@ run them from anywhere:
 
 | Path | Contents |
 |---|---|
-| `experiments/*.py` | A/B + probe harnesses: `model_ab`, `gemma_ab`, `gptoss_ab`, `wobble_ab`, `reasoning_ab`, `prompt_ab`, `classify_ab`, `tool_reliability`, `verbosity_probe`, `edge_cases`, `bench`, `ab_streaming`, `judge_streaming`, `stt_turbo_ab`, `prosody_tune`, `voice_judge`, `ab_listen`, `mic_test`, `speed_probe2` |
+| `experiments/*.py` | A/B + probe harnesses: `model_ab`, `gemma_ab`, `gptoss_ab`, `wobble_ab`, `reasoning_ab`, `prompt_ab`, `classify_ab`, `tool_reliability`, `verbosity_probe`, `edge_cases`, `bench`, `ab_streaming`, `judge_streaming`, `stt_turbo_ab`, `prosody_tune`, `voice_judge`, `ab_listen`, `mic_test`, `speed_probe2`, `test_vad`, `test_handsfree_e2e` |
 | `experiments/results/` | Saved harness results (`*_results.json`) |
 | `experiments/prompt_versions/` | Prompt drafts `system_prompt_v1.txt` … `v13.txt` (v13 = current/live; v10 = volatility/hedge experiment, shelved; v12 = positive-framing flip, neutral) |
 | `experiments/data/` | Generated audio + samples: `ab_streaming/`, `prosody_test/`, `voice_samples/`, `mic_samples/` |
@@ -160,6 +161,7 @@ Tested via `edge_cases.py` (27 single-shot + 3 multi-turn). Handled well: ASR-st
 - **Device gotcha**: raw ALSA `hw:` input devices (e.g. the headset on device 9) xrun under the GIL at small block sizes; the pipewire default (13) is stable (0 overflows) and software-resamples. `--mic-device` overrides.
 - **Interface**: `stt.transcribe()` takes a WAV path or a 16kHz float32 mono ndarray (bypasses faster-whisper's `av.open` file decode, which PyAV 19 broke via a dropped `metadata_errors` kwarg).
 - **Verified end-to-end**: mic → STT → LLM (stream) → Kokoro TTS. Real speech transcribed accurately, replies spoken.
+- **Hands-free (VAD)** ✅ (2026-12): `vad.py` — Silero VAD v6 (ONNX) + endpointing (trailing silence 700 ms, min speech 250 ms, max utterance 15 s, 200 ms pre-roll). Clients stream raw mic as `chunk` messages; the server runs one lazy `VadGate` per connection (text-only clients never pay for the model). Half-duplex: clients gate the mic while own TTS plays / own turn is in flight. Self-echo guard drops mic-heard assistant audio (`deduped reason=echo`, word containment vs the last spoken turn). `!` / 🎤 PTT stays as fallback. Verified mic-free: `experiments/test_vad.py` (4/4) + `experiments/test_handsfree_e2e.py` (streamed TTS speech → STT → tool → reply; echo of the assistant's own utterance dropped). Params to re-tune by ear on real mic audio.
 
 ### Prosody tuning (LLM audio judge) ✅
 
@@ -251,9 +253,9 @@ Researched before implementation (same approach as STT/TTS). Sources: VoxRT on-d
 
 ## Next steps
 
-1. **Networked assistant (DESIGN.md)** — **Stage 2 done & verified (2026-12); Stage 1 below.** Stage 2 adds multi-client shared conversation: client registry + broadcast (text/`user`/`heard`/`tool` to all clients tagged with `origin`+`name`; **TTS audio to the origin device only**), a single FIFO turn worker (cap 3 queued → `busy`), fuzzy transcript dedup for multi-mic echoes (10 s window, ratio ≥ 0.85 → `deduped`), `peer` presence events, `welcome`/`history` late-join sync, and **optional token auth** (off by default — LAN-only, behind a firewall; `--token`/`VOICE_TOKEN` to enable, `?token=` on the WS handshake, 401 on mismatch). ~~mDNS~~ dropped — bookmark the URL. Both clients updated (`client.py --token --name`, concurrent send/recv; `web/index.html` token prompt + origin-labeled turns). **Next: hands-free (VAD) + barge-in.**
+1. **Networked assistant (DESIGN.md)** — **Stage 2 done & verified (2026-12); Stage 1 below.** Stage 2 adds multi-client shared conversation: client registry + broadcast (text/`user`/`heard`/`tool` to all clients tagged with `origin`+`name`; **TTS audio to the origin device only**), a single FIFO turn worker (cap 3 queued → `busy`), fuzzy transcript dedup for multi-mic echoes (10 s window, ratio ≥ 0.85 → `deduped`), `peer` presence events, `welcome`/`history` late-join sync, and **optional token auth** (off by default — LAN-only, behind a firewall; `--token`/`VOICE_TOKEN` to enable, `?token=` on the WS handshake, 401 on mismatch). ~~mDNS~~ dropped — bookmark the URL. Both clients updated (`client.py --token --name`, concurrent send/recv; `web/index.html` token prompt + origin-labeled turns). **Next: barge-in (Phase 2) + re-tune VAD by ear.**
 2. **Stage 1 (context)** — **done & verified (2026-12).** `server.py` (asyncio `websockets` server, one shared conversation, STT+TTS server-side, streams text deltas + TTS audio; every turn ends with `done`), `client.py` (terminal thin client: type or `!` push-to-talk, plays streamed TTS, `/reset` `/think` `/prompt` `/voices`), `web/index.html` (browser client: text + hold-to-talk + `/` commands (`/reset` `/think` `/voices` `/prompt`), Web Audio playback; **served over HTTPS on the same port** via a `process_request` hook — the mic needs a secure context, so it's TLS by default with an auto-generated self-signed cert; a phone opens `https://<server-ip>:8765/` and accepts the cert once). The web client reports its **actual** mic sample rate in the `audio` message (browsers — notably Firefox — often ignore the `AudioContext({sampleRate:16000})` request and run at 48 kHz); `server.py` resamples to 16 kHz before STT, which is why networked voice chat transcribes as cleanly as the local REPL. `chat.run_turn()` gained an `on_token` callback; `tts.py` gained a synthesis-only `Synthesizer`. **All turn types e2e-verified** over one connection: text, weather tool, `/think`, `/voices`, `/reset`, audio-STT. **Next: Stage 2** — multi-client shared conversation, LLM request queue, multi-mic dedup, token auth, mDNS discovery.
-3. **Hands-free voice input + barge-in** — researched (VAD landscape above). **Phase 1:** Silero VAD v6 + endpointing to drop the `!` key (hands-free, half-duplex). **Phase 2:** barge-in via reference-signal AEC (Option B, pure numpy), escalating to `aec-audio-processing` (Option C) if double-talk is rough; keep `!` PTT as fallback. Re-test on real mic audio before committing (Parakeet TDT 0.6B v3 remains the STT upgrade path if small.en isn't accurate enough).
+3. **Hands-free voice input + barge-in** — **Phase 1 done (2026-12):** Silero VAD v6 + endpointing (`vad.py`, server-side `chunk` streaming, half-duplex, `!` kept as fallback; mic-free tests pass — re-tune by ear on real mic). **Phase 2:** barge-in via reference-signal AEC (Option B, pure numpy), escalating to `aec-audio-processing` (Option C) if double-talk is rough; keep `!` PTT as fallback. Parakeet TDT 0.6B v3 remains the STT upgrade path if small.en isn't accurate enough.
 4. **Full loop** — mic → VAD → STT → LLM (stream) → TTS, with barge-in (TTS side is ready: `chat.py --voice` synthesizes and plays each reply; `--stream-tts` gives per-sentence speak-while-generating for latency).
 5. **Tools / tool calling** — ✅ thin registry built (`tools.py`: `@tool` decorator, `TOOLS` list, `dispatch()`); `chat.py` `run_turn()` loops tool calls (accumulate → dispatch → feed result back → model speaks). **`get_time`** works end-to-end (real time, any timezone). **`web_search`** (wraps SearXNG `localhost:8888`) and **`web_crawl`** (wraps Crawl4AI `localhost:11235`) both work end-to-end — verified: Bitcoin price + Super Bowl winner trigger searches; "2026 tax brackets" → search → crawl IRS page → follow a link to a second page (3 tool calls in one turn); confident facts skip both. gemma4-12b function calling confirmed (returns proper `tool_calls`). **Reliability verified** (`tool_reliability.py`): on the *clear* categories tool selection is **27/27** (`get_time` 6/6, `web_search` 12/12, `none` 9/9 — no over-calling on stable facts / trivial math), and it reliably searches genuinely-current specifics (US president, Python version, 2026 tax numbers). Two boundary categories expose **overconfidence**: on *stable-but-current* facts the model is confident and skips the search — Pope (0/3), capital-gains rates (0/3), FICA (0/3) — though currently *safe* (those facts are stable, so it's right anyway); the **latent risk** is when a confident fact does change. **Prompting can't fix the core of it** — A/B'd v9 vs a v10 "knowledge-age + volatility + hedge" paragraph (`prompt_ab.py`): the three most-confident facts (Pope, capital-gains, FICA) stayed 0/3 search and 0/3 hedge, no over-correction on stable facts, no regression on current ones. The model's confidence is too strong for the instruction to move; it treats the tool call as "costly" and its memory as sufficient. Accepted as a model-level trait; v9 stays current. `web_crawl` escalates only when a snippet is thin. Separate finding: on the tax-brackets case the *answer synthesis* is weak ("can't give you the exact numbers") even though the tools fired right — a knowledge/reasoning slip, not a tool-selection failure.
 6. **Long/short-term memory** — short-term: conversation context beyond a single session; long-term: persistent facts/preferences about the user. Before implementing, research current best practices for memory in local LLM setups (e.g. Mem0, Letta/MemGPT, Graphiti, Zep, Cognee — and simpler DIY options like SQLite + embeddings or a rolling summary).

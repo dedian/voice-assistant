@@ -27,6 +27,10 @@
          background:var(--acc); color:#06121f; font-size:22px; touch-action:none; user-select:none; }
   #ptt.rec { background:var(--rec); color:#fff; }
   #ptt:disabled { opacity:.4; cursor:default; }
+  #hf { flex:0 0 auto; width:44px; height:44px; border-radius:50%; cursor:pointer;
+        border:1px solid #2a313b; background:var(--panel); color:var(--dim); font-size:18px;
+        user-select:none; }
+  #hf.on { background:var(--rec); border-color:var(--rec); color:#fff; }
   #row { flex:1; display:flex; gap:8px; }
   #text { flex:1; background:#0d1117; color:var(--txt); border:1px solid #2a313b;
           border-radius:10px; padding:12px 14px; font:inherit; }
@@ -42,9 +46,10 @@
   </header>
   <div id="log"></div>
   <div id="bar">
+    <button id="hf" title="hands-free: always-on mic (server-side VAD)">👂</button>
     <button id="ptt" title="hold to talk">🎤</button>
     <div id="row">
-      <input id="text" placeholder="type, or hold 🎤 to talk · try /reset" autocomplete="off"
+      <input id="text" placeholder="type, or hold 🎤 to talk · 👂 hands-free · try /reset" autocomplete="off"
         title="Commands: /reset clear history · /think toggle reasoning · /voices [name] list/change voice · /prompt show system prompt">
       <button id="send">send</button>
     </div>
@@ -197,7 +202,9 @@ function onMessage(ev) {
   } else if (m.type === "done") {
     if (mine) {
       cur = null; busy = false; sendBtn.disabled = false;
-      if (status.textContent === "thinking…") setStatus("connected", "on");
+      if (status.textContent === "thinking…")
+        setStatus(streaming ? "listening (hands-free)" : "connected",
+                  streaming ? "rec" : "on");
     } else {
       cur = null;   // close the peer-reply turn
     }
@@ -250,7 +257,11 @@ async function ensureMic() {
   micSource = micCtx.createMediaStreamSource(stream);
   micProc = micCtx.createScriptProcessor(4096, 1, 1);
   micProc.onaudioprocess = (e) => {
-    if (capturing) micChunks.push(new Float32Array(e.inputBuffer.getChannelData(0)));
+    const data = new Float32Array(e.inputBuffer.getChannelData(0));
+    if (capturing) micChunks.push(data);
+    // Hands-free: stream to the server's VAD, but stay half-duplex — never
+    // send while a turn is in flight or our own TTS is still playing.
+    else if (streaming && !busy && playing.size === 0) micStreamChunks.push(data);
   };
   micSource.connect(micProc); micProc.connect(micCtx.destination);
   micReady = true;
@@ -287,6 +298,36 @@ ptt.addEventListener("pointerdown", async (e) => {
 });
 ptt.addEventListener("pointerup", () => { wantTalk = false; endCapture(); });
 ptt.addEventListener("pointercancel", () => { wantTalk = false; endCapture(); });
+
+// ---- hands-free: continuous mic streaming; the server's Silero VAD
+// (vad.py) does the endpointing, so this is just a 100ms flush loop.
+const hf = document.getElementById("hf");
+let streaming = false, micStreamChunks = [], streamTimer = null;
+function flushStream() {
+  if (!micStreamChunks.length) return;
+  const total = micStreamChunks.reduce((s, c) => s + c.length, 0);
+  const out = new Float32Array(total); let off = 0;
+  for (const c of micStreamChunks) { out.set(c, off); off += c.length; }
+  micStreamChunks = [];
+  ws.send(JSON.stringify({ type: "chunk", data: f32toB64(out),
+                           sample_rate: micCtx.sampleRate }));
+}
+async function toggleHandsFree() {
+  if (streaming) {
+    streaming = false;
+    clearInterval(streamTimer); streamTimer = null;
+    micStreamChunks = [];
+    hf.classList.remove("on");
+    setStatus("connected", "on");
+    return;
+  }
+  try { await ensureMic(); } catch (err) { setStatus("mic: " + err.message, "rec"); return; }
+  streaming = true; micStreamChunks = [];
+  streamTimer = setInterval(flushStream, 100);
+  hf.classList.add("on");
+  setStatus("listening (hands-free)", "rec");
+}
+hf.onclick = toggleHandsFree;
 </script>
 </body>
 </html>

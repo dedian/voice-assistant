@@ -104,6 +104,13 @@ This matches the project's "small, verifiable steps" ethos. No big-bang rewrite.
 - **Stage 3 — hands-free + more clients (later):** **wake word** (openWakeWord) for hands-free on the
   web client; a **polished phone UX**; a **smart speaker** (OVOS / Home Assistant Voice, or a thin
   custom speaker client — decision held).
+  > **STATUS (2026-12): Phase 1 hands-free implemented.** `vad.py` (Silero VAD v6 ONNX +
+  > endpointing: trailing silence 700 ms, min speech 250 ms, max utterance 15 s, 200 ms pre-roll)
+  > server-side behind a `chunk` wire message; clients stream the mic (`client.py --mic` monitor,
+  > `web/index.html` 👂 toggle), half-duplex gated; self-echo guard drops mic-heard assistant audio
+  > (`deduped reason=echo`). `!`/🎤 PTT kept as fallback. Mic-free tests: `experiments/test_vad.py`,
+  > `experiments/test_handsfree_e2e.py`. Wake word / barge-in (Phase 2, reference-signal AEC) still
+  > later; VAD params to re-tune by ear on real mic audio.
 
 Each stage is a checkpoint you can live with. Stage 1 alone already delivers "assistant on my phone."
 
