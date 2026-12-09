@@ -123,8 +123,13 @@ class Term:
                 audio, sr = _audio(msg)
                 self.player.play(audio, sr)
             elif t == "heard":
-                print(f"\n[heard] {self._peer(msg)}{msg.get('text', '')}  "
-                      f"({msg.get('elapsed', 0):.1f}s)")
+                # The "user" echo covers the transcript for my own speech;
+                # just note the STT latency instead of a duplicate line.
+                if msg.get("origin") == self.my_id:
+                    print(f"  (stt {msg.get('elapsed', 0):.1f}s)", flush=True)
+                else:
+                    print(f"\n[heard] {self._peer(msg)}{msg.get('text', '')}  "
+                          f"({msg.get('elapsed', 0):.1f}s)")
             elif t == "deduped":
                 print(f"(dropped as duplicate of a recent question: "
                       f"{msg.get('text', '')})")

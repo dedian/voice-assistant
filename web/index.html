@@ -167,9 +167,17 @@ function onMessage(ev) {
   } else if (m.type === "audio") {
     playAudio(m.data, m.sample_rate);   // server sends audio to the origin only
   } else if (m.type === "heard") {
-    const b = addTurn("you", mine ? "heard" : "heard (" + m.name + ")");
-    b.textContent = m.text || "(silence)";
-    b.classList.add("heard"); scroll();
+    // For my own speech the "user" echo already shows the transcript —
+    // don't render a duplicate bubble, just note the STT latency.
+    if (mine) {
+      const b = addTurn("sys", "");
+      b.textContent = "(stt " + (m.elapsed || 0).toFixed(1) + "s)";
+      scroll();
+    } else {
+      const b = addTurn("you", "heard (" + m.name + ")");
+      b.textContent = m.text || "(silence)";
+      b.classList.add("heard"); scroll();
+    }
   } else if (m.type === "deduped") {
     const b = addTurn("sys", ""); b.textContent = "(dropped as duplicate: " + m.text + ")";
     scroll();
