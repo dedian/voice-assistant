@@ -25,6 +25,12 @@ import tools
 
 BASE = "http://localhost:8001/v1"
 MODEL = "gemma4-12b-gguf"  # one model for everything; thinking toggled per-request via enable_thinking
+
+# The per-request enable_thinking toggle only works on models whose chat template exposes it
+# (the gemma family). Others — qwen4, gpt-oss — reject an explicit enable_thinking as a
+# "conflicting thinking settings" Jinja error (qwen4 defaults to reasoning_effort=low and won't
+# take both), so for them we omit the flag entirely and let the model use its own default.
+ENABLE_THINKING_MODELS = ("gemma",)
 THINK = False  # /think: force reasoning on every message (bypass the classifier)
 ENABLE_THINKING = False  # set per-turn in main(): True if classifier says HARD (or /think forced)
 THINK_PHRASE = "Let me think about that."  # spoken (voice on) / printed (voice off) while thinking
@@ -40,10 +46,16 @@ def build_system(base: str) -> str:
     return f"{base}\n\nToday is {today}."
 
 
+def _thinking_payload():
+    """Build the thinking toggle for this model, or None if it doesn't support one."""
+    return {"chat_template_kwargs": {"enable_thinking": ENABLE_THINKING}} \
+        if any(k in MODEL.lower() for k in ENABLE_THINKING_MODELS) else {}
+
+
 def _post_chat(messages):
     payload = {"model": MODEL,
-               "messages": messages, "temperature": 0.3,
-               "chat_template_kwargs": {"enable_thinking": ENABLE_THINKING}}
+               "messages": messages, "temperature": 0.3}
+    payload.update(_thinking_payload())
     if tools.TOOLS:
         payload["tools"] = tools.tools_schema()
     return requests.post(f"{BASE}/chat/completions", json=payload, stream=True, timeout=120)
@@ -57,11 +69,14 @@ def classify(user_msg):
     A fast non-streaming call to the same model with a dedicated routing prompt.
     Fails open (EASY, None) on error so a classifier hiccup never blocks the answer.
     """
+    # Classifier always wants thinking OFF. On gemma we send enable_thinking=false;
+    # on other models (qwen4, gpt-oss) there's no such knob, so we just omit it.
     body = {"model": MODEL,
             "messages": [{"role": "system", "content": CLASSIFY_PROMPT},
                           {"role": "user", "content": user_msg}],
-            "stream": False, "chat_template_kwargs": {"enable_thinking": False},
-            "max_tokens": 40}
+            "stream": False, "max_tokens": 40}
+    if any(k in MODEL.lower() for k in ENABLE_THINKING_MODELS):
+        body["chat_template_kwargs"] = {"enable_thinking": False}
     try:
         r = requests.post(f"{BASE}/chat/completions", json=body, timeout=15)
         out = r.json()["choices"][0]["message"]["content"] or ""
