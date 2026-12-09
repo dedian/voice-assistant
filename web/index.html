@@ -60,7 +60,35 @@ const PORT = _p.get("port") || 8765;
 // http:// or file:// page connects ws://. (The mic needs a secure context,
 // i.e. the https page.)
 const WS_PROTO = location.protocol === "https:" ? "wss" : "ws";
-const ws = new WebSocket(`${WS_PROTO}://${HOST}:${PORT}`);
+
+// Auth: shared token via ?token= (stored in localStorage after first entry).
+let token = _p.get("token") || localStorage.getItem("va_token") || "";
+if (_p.get("token")) localStorage.setItem("va_token", _p.get("token"));
+const NAME = _p.get("name") || localStorage.getItem("va_name") || "browser";
+localStorage.setItem("va_name", NAME);
+
+let ws = null, myId = null, everOpened = false;
+function connect() {
+  const qs = new URLSearchParams({ name: NAME });
+  if (token) qs.set("token", token);
+  ws = new WebSocket(`${WS_PROTO}://${HOST}:${PORT}/?${qs}`);
+  ws.onopen = () => { everOpened = true; setStatus("connected", "on"); ptt.disabled = false; };
+  ws.onclose = (ev) => {
+    if (!everOpened && token) {
+      // Handshake rejected (likely a stale/wrong token) — ask for a new one.
+      const t = prompt("Connection rejected. Enter the assistant token:");
+      if (t) { localStorage.setItem("va_token", t.trim()); token = t.trim(); connect(); }
+      else setStatus("no token", "rec");
+    } else if (!everOpened) {
+      setStatus("disconnected — reload with ?token=...", "rec");
+    } else {
+      setStatus("disconnected", "rec");
+    }
+  };
+  ws.onerror = () => { if (!everOpened) setStatus("connection error", "rec"); };
+  ws.onmessage = onMessage;
+}
+connect();
 const log = document.getElementById("log");
 const status = document.getElementById("status");
 const ptt = document.getElementById("ptt");
@@ -104,30 +132,64 @@ function stopPlayback() {
   playing.clear();
 }
 
-ws.onopen = () => { setStatus("connected", "on"); ptt.disabled = false; };
-ws.onclose = () => { setStatus("disconnected", "rec"); };
-ws.onerror = () => setStatus("connection error", "rec");
-
-ws.onmessage = (ev) => {
+function onMessage(ev) {
   const m = JSON.parse(ev.data);
-  if (m.type === "text") {
-    if (!cur) cur = addTurn("asst", "assistant");
-    cur.textContent += m.text; scroll();
+  const mine = m.origin === myId;
+  if (m.type === "welcome") {
+    myId = m.client_id;
+  } else if (m.type === "history") {
+    for (const h of (m.messages || [])) {
+      if (h.role === "assistant" && h.content)
+        addTurn("asst", "assistant (earlier)").textContent = h.content;
+      else if (h.role === "user" && h.content)
+        addTurn("you", "earlier").textContent = h.content;
+    }
+    if (m.in_turn) setStatus("a turn is in progress…", "busy");
+    scroll();
+  } else if (m.type === "peer") {
+    if (m.client_id !== myId)
+      addTurn("sys", m.name + " " + m.event).textContent = "";
+  } else if (m.type === "user") {
+    const b = addTurn("you", mine ? "you" : m.name); b.textContent = m.text; scroll();
+  } else if (m.type === "text") {
+    if (mine) {
+      if (!cur) cur = addTurn("asst", "assistant");
+      cur.textContent += m.text;
+    } else {
+      // Peer's reply: append to a peer-labeled turn (group consecutive deltas).
+      if (!cur || cur.dataset.peer !== m.name) {
+        cur = addTurn("asst", m.name);
+        cur.dataset.peer = m.name;
+      }
+      cur.textContent += m.text;
+    }
+    scroll();
   } else if (m.type === "audio") {
-    playAudio(m.data, m.sample_rate);
+    playAudio(m.data, m.sample_rate);   // server sends audio to the origin only
   } else if (m.type === "heard") {
-    const b = addTurn("you", "heard"); b.textContent = m.text || "(silence)";
+    const b = addTurn("you", mine ? "heard" : "heard (" + m.name + ")");
+    b.textContent = m.text || "(silence)";
     b.classList.add("heard"); scroll();
+  } else if (m.type === "deduped") {
+    const b = addTurn("sys", ""); b.textContent = "(dropped as duplicate: " + m.text + ")";
+    scroll();
+  } else if (m.type === "busy") {
+    const b = addTurn("sys", ""); b.textContent = "(assistant is busy — turn dropped)";
+    scroll();
   } else if (m.type === "cmd_reply") {
     const b = addTurn("sys", "assistant"); b.textContent = m.text; scroll();
   } else if (m.type === "error") {
     if (!cur) cur = addTurn("asst", "assistant");
     cur.textContent += " [error: " + m.error + "]"; scroll();
   } else if (m.type === "done") {
-    cur = null; busy = false; sendBtn.disabled = false;
-    if (status.textContent === "thinking…") setStatus("connected", "on");
+    if (mine) {
+      cur = null; busy = false; sendBtn.disabled = false;
+      if (status.textContent === "thinking…") setStatus("connected", "on");
+    } else {
+      cur = null;   // close the peer-reply turn
+    }
   }
-};
+}
 function sendTurn(payload) {
   if (busy) return;
   busy = true; cur = null; sendBtn.disabled = true;
@@ -135,6 +197,8 @@ function sendTurn(payload) {
   setStatus("thinking…", "busy");
   ws.send(JSON.stringify(payload));
 }
+// Note: sends no longer assume exclusivity — the server queues turns FIFO and
+// broadcasts the shared conversation; `busy` here only stops double-sends.
 function sendText() {
   const t = textIn.value.trim();
   if (!t) return;

@@ -55,8 +55,12 @@ fixed yet — this is the list to work through.
       `ws.onmessage` handles the `cmd_reply` response (styled `.sys`). Supports `/reset`,
       `/think`, `/voices [name]`, `/prompt`. Verified e2e: `/reset` → `cmd_reply "(history
       cleared)"` → `done`.
-- [ ] **Stage 2 (next)** — multi-client shared conversation, LLM request queue, multi-mic dedup,
-      token auth, mDNS discovery. See DESIGN.md.
+- [x] **Stage 2** — multi-client shared conversation, LLM request queue, multi-mic dedup,
+      token auth. ~~mDNS discovery~~ — dropped (bookmark the URL instead). See DESIGN.md for the
+      full STATUS note. Highlights: client registry + broadcast (audio to origin only), FIFO turn
+      worker with `MAX_PENDING=3` → `busy`, fuzzy transcript dedup (10 s window, ratio ≥ 0.85),
+      `peer` presence, `welcome`/`history` late-join sync, `?token=` handshake auth (401 on
+      mismatch, generated+printed if unset, `--no-auth` to disable).
 
 ## High priority (affect correctness or UX in normal use)
 

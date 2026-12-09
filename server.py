@@ -1,53 +1,79 @@
 #!/usr/bin/env python3
-"""Stage 1: WebSocket server for the networked voice assistant.
+"""Stage 2: multi-client WebSocket server for the networked voice assistant.
 
 Wraps the existing run_turn() loop (chat.py) so thin clients (terminal
-client.py, or a future web page) can send text or push-to-talk audio and
-receive streamed text + TTS audio. Single shared conversation (single-user,
-multi-device — see DESIGN.md); turns are serialized with a lock. STT/LLM/TTS
-live here (server-side); clients are thin.
+client.py, or the web page) can send text or push-to-talk audio and receive
+streamed text + TTS audio. STT/LLM/TTS live here (server-side); clients are
+thin.
+
+Stage 2 (multi-client, one shared conversation — see DESIGN.md):
+  * Client registry: every connection gets an id + display name; all clients
+    tap into the SAME conversation (one shared messages list).
+  * Broadcast: text deltas / heard / tool events go to every client (tagged
+    with the origin); TTS audio goes ONLY to the device that asked (one
+    speaker at a time — observers read the text).
+  * FIFO turn queue: turns from all clients are serialized by a single worker
+    (cap MAX_PENDING; over the cap -> {"type":"busy"}).
+  * Multi-mic dedup: transcripts near-identical to one seen in the last
+    DEDUP_WINDOW seconds are dropped (two mics catching the same utterance).
+  * Presence: {"type":"peer", ...joined/left} so clients see who's on.
+  * Late-join sync: a new client gets the tail of the conversation + whether
+    a turn is in flight ({"type":"history", ...}).
+  * Token auth: shared secret via ?token= on the WebSocket handshake (401 on
+    mismatch). Generated and printed on first run if not provided.
 
 Wire protocol (JSON over WebSocket):
   client -> server:
     {"type":"text","text":"..."}              typed text
-    {"type":"audio","data":<b64 float32 mono>,"sample_rate":<int, optional>}   push-to-talk
-        (sample_rate defaults to 16000; the server resamples to 16 kHz before STT,
-         so clients can send at their native capture rate)
+    {"type":"audio","data":<b64 float32 mono>,"sample_rate":<int, optional>}
+        push-to-talk (server resamples to 16 kHz before STT)
     {"type":"cmd","cmd":"/reset|/prompt|/think|/voices","args":"..."}
-    {"type":"stop"}                           (barge-in; real effect in Stage 2)
+    {"type":"stop"}                           (barge-in; real effect later)
   server -> client:
-    {"type":"text","text":<delta>}            streamed reply text
-    {"type":"audio","data":<b64 float32 24k>,"sample_rate":24000}   TTS
-    {"type":"heard","text":"...","elapsed":0.3}   STT result for audio input
-    {"type":"cmd_reply","text":"..."}         response to a /command
+    {"type":"welcome","client_id":"...","name":"..."}   your identity
+    {"type":"history","messages":[...],"in_turn":bool}  late-join sync
+    {"type":"peer","client_id":"...","name":"...","event":"joined|left"}
+    {"type":"user","text":"...","origin":"...","name":"..."}  someone's input
+    {"type":"text","text":<delta>,"origin":"...","name":"..."}  streamed reply
+    {"type":"audio","data":<b64 float32 24k>,"sample_rate":24000}  TTS (origin only)
+    {"type":"heard","text":"...","elapsed":0.3,"origin":"...","name":"..."}
+    {"type":"deduped","text":"..."}           dropped as a multi-mic duplicate
+    {"type":"tool","name":"..."}
+    {"type":"cmd_reply","text":"..."}
+    {"type":"busy"}                           queue full, turn dropped
     {"type":"error","error":"..."}
-    {"type":"done"}                           turn complete
+    {"type":"done","origin":"..."}            your turn complete
 
 The web client (web/index.html) is served over the SAME port as the WebSocket,
 so a phone or laptop on the LAN can just open https://<this-box-ip>:8765/.
-process_request() splits the two on the "Upgrade: websocket" header (plain
-HTTP -> serve the page, WebSocket -> proceed).
+process_request() splits the two on the "Upgrade: websocket" header. Browsers
+only allow the mic (getUserMedia) in a secure context, so the server serves
+over TLS by default with a self-signed cert (auto-generated in certs/).
 
-Browsers only allow the mic (getUserMedia) in a secure context, so the server
-serves over TLS by default with a self-signed cert (auto-generated in certs/ on
-first run; accept the warning once on the phone). Use --no-tls for plain
-ws://http (mic then only works from localhost).
+Auth: pass the token on the WebSocket URL (?token=...). The server prints the
+token on startup (or generates one). --no-auth disables the check.
 
 Run:
     .venv/bin/python server.py
-    .venv/bin/python server.py --voice af_bella --port 8765
+    .venv/bin/python server.py --voice af_bella --port 8765 --token hunter2
 """
 import argparse
 import asyncio
 import base64
+import difflib
 import http
 import json
 import math
+import os
+import secrets
 import socket
 import ssl
 import subprocess
 import threading
+import time
+from dataclasses import dataclass
 from pathlib import Path
+from urllib.parse import parse_qs, urlparse
 
 import numpy as np
 import websockets
@@ -144,7 +170,7 @@ def _http_response(status, ctype, data):
 
 def _serve_static(connection, request):
     """Serve a file from web/ over plain HTTP (the browser client)."""
-    path = request.path.split("?", 1)[0]
+    path = urlparse(request.path).path
     if path in ("", "/"):
         path = "/index.html"
     root = WEB_DIR.resolve()
@@ -158,24 +184,55 @@ def _serve_static(connection, request):
     return _http_response(200, ctype, data)
 
 
+# Set in main() from --token / VOICE_TOKEN / generated; None = auth disabled.
+TOKEN: str | None = None
+
+
 def process_request(connection, request):
     """Serve the web client for plain HTTP; let WebSocket handshakes proceed.
 
-    A WebSocket opening handshake carries an "Upgrade: websocket" header; a
-    browser loading the page does not. We split on that so HTTP and WS share
-    one port. Returning None lets the WebSocket handshake continue normally.
+    Token auth gates the WebSocket handshake only (?token=...; the static page
+    is harmless without it). Returning None lets the handshake continue.
     """
     if request.headers.get("Upgrade", "").lower() != "websocket":
         return _serve_static(connection, request)
+    if TOKEN is not None:
+        qs = parse_qs(urlparse(request.path).query)
+        if (qs.get("token") or [None])[0] != TOKEN:
+            return _http_response(401, "text/plain; charset=utf-8",
+                                  b"unauthorized: bad or missing token\n")
     return None
+
+
+@dataclass
+class Client:
+    id: str
+    name: str
+    ws: object
+
+
+@dataclass
+class Job:
+    kind: str          # "text" | "cmd"
+    client: Client
+    text: str = ""
+    cmd: str = ""
+    args: str = ""
 
 
 class Brain:
     """The always-on assistant: shared conversation + STT + LLM + TTS.
 
-    Single-user by design (DESIGN.md): one shared messages list, turns
-    serialized by self.lock. STT/TTS are server-side; clients are thin.
+    Single-user by design (DESIGN.md): one shared messages list, one FIFO turn
+    queue drained by a single worker (run()), so turns are serialized and every
+    client sees the same conversation. Text events broadcast to all clients;
+    TTS audio goes only to the device that asked.
     """
+
+    MAX_PENDING = 3        # queued turns over this -> busy
+    DEDUP_WINDOW = 10.0    # seconds a transcript stays "recent" for dedup
+    DEDUP_RATIO = 0.85     # fuzzy-match threshold for multi-mic dedup
+    HISTORY_TAIL = 20      # non-system messages sent to a late joiner
 
     def __init__(self, voice="af_heart", tts_device="auto", model="qwen4-35b-a3b-gguf"):
         chat.MODEL = model
@@ -184,19 +241,100 @@ class Brain:
         self.messages = [{"role": "system", "content": self.system}]
         self.think = False
         self.synth = Synthesizer(voice=voice, device=tts_device)
-        self.lock = asyncio.Lock()
         threading.Thread(target=get_model, daemon=True).start()  # warm STT in bg
+        # Stage 2 state
+        self.clients: dict[str, Client] = {}
+        self.queue: asyncio.Queue[Job] = asyncio.Queue()
+        self.in_turn = False
+        self.recent: list[tuple[float, str]] = []   # (monotonic, transcript)
+        self._name_n = 0
 
-    async def _speak(self, ws, text, loop):
-        """Synthesize text (in executor) and send the resulting audio to the client."""
+    # --- client registry / broadcast -------------------------------------
+
+    def add_client(self, client: Client):
+        self._name_n += 1
+        if client.name in {c.name for c in self.clients.values()}:
+            client.name = f"{client.name}-{self._name_n}"
+        self.clients[client.id] = client
+
+    def remove_client(self, client: Client):
+        self.clients.pop(client.id, None)
+
+    async def _send(self, client: Client, payload: dict):
+        try:
+            await client.ws.send(json.dumps(payload))
+        except websockets.ConnectionClosed:
+            pass
+
+    async def _broadcast(self, payload: dict, only: Client | None = None,
+                         exclude: Client | None = None):
+        targets = [only] if only is not None else list(self.clients.values())
+        if exclude is not None:
+            targets = [c for c in targets if c is not exclude]
+        await asyncio.gather(*(self._send(c, payload) for c in targets))
+
+    def _origin(self, client: Client) -> dict:
+        return {"origin": client.id, "name": client.name}
+
+    # --- multi-mic dedup ---------------------------------------------------
+
+    def _is_duplicate(self, text: str) -> bool:
+        """True if a near-identical transcript was heard in the last window.
+
+        Two mics on the LAN can catch the same utterance and transcribe it
+        slightly differently — fuzzy matching handles that; the cost is that
+        two people genuinely asking the same thing within ~10s collapse to
+        one turn (acceptable at household scale, and the busy policy mostly
+        prevents it anyway).
+        """
+        now = time.monotonic()
+        self.recent = [(t, s) for (t, s) in self.recent if now - t <= self.DEDUP_WINDOW]
+        low = text.lower()
+        for _, prev in self.recent:
+            if difflib.SequenceMatcher(None, prev.lower(), low).ratio() >= self.DEDUP_RATIO:
+                return True
+        self.recent.append((now, text))
+        return False
+
+    # --- turn queue ---------------------------------------------------------
+
+    async def submit(self, job: Job):
+        if self.queue.qsize() >= self.MAX_PENDING:
+            await self._send(job.client, {"type": "busy"})
+            await self._send(job.client, {"type": "done", **self._origin(job.client)})
+            return
+        await self.queue.put(job)
+
+    async def run(self):
+        """Single worker: drains the FIFO queue, so turns are serialized."""
+        while True:
+            job = await self.queue.get()
+            self.in_turn = True
+            try:
+                if job.kind == "text":
+                    await self._turn(job)
+                elif job.kind == "cmd":
+                    await self._cmd(job)
+            finally:
+                self.in_turn = False
+
+    # --- one turn ------------------------------------------------------------
+
+    async def _speak(self, client: Client, text: str, loop):
+        """Synthesize text (in executor) and send the audio to the ORIGIN client
+        only — one speaker at a time; other devices read the text."""
         audio = await loop.run_in_executor(None, lambda: self.synth.synthesize(text))
-        await ws.send(json.dumps({"type": "audio", "data": _b64(audio),
-                                  "sample_rate": SAMPLE_RATE}))
+        await self._send(client, {"type": "audio", "data": _b64(audio),
+                                  "sample_rate": SAMPLE_RATE})
 
-    async def _turn(self, ws, user, loop):
-        self.messages.append({"role": "user", "content": user})
+    async def _turn(self, job: Job):
+        client = job.client
+        loop = asyncio.get_running_loop()
+        origin = self._origin(client)
+        self.messages.append({"role": "user", "content": job.text})
+        await self._broadcast({"type": "user", "text": job.text, **origin})
 
-        route, phrase = await loop.run_in_executor(None, lambda: chat.classify(user))
+        route, phrase = await loop.run_in_executor(None, lambda: chat.classify(job.text))
         if self.think:
             chat.ENABLE_THINKING, phrase = True, None
         else:
@@ -204,20 +342,22 @@ class Brain:
 
         def send_sync(payload):
             # Called from the worker thread running the turn below.
-            asyncio.run_coroutine_threadsafe(ws.send(json.dumps(payload)), loop).result()
+            asyncio.run_coroutine_threadsafe(self._broadcast(payload), loop).result()
 
         if chat.ENABLE_THINKING:
             say = phrase or chat.THINK_PHRASE
-            await self._speak(ws, say, loop)
-            await ws.send(json.dumps({"type": "text", "text": say + " "}))
+            await self._speak(client, say, loop)
+            await self._broadcast({"type": "text", "text": say + " ", **origin})
 
         def on_token(tok):
-            send_sync({"type": "text", "text": tok})
+            send_sync({"type": "text", "text": tok, **origin})
 
         def on_tool():
             audio = self.synth.synthesize(chat.TOOL_PHRASE)  # blocking, in worker thread
-            send_sync({"type": "audio", "data": _b64(audio), "sample_rate": SAMPLE_RATE})
-            send_sync({"type": "text", "text": chat.TOOL_PHRASE + " "})
+            asyncio.run_coroutine_threadsafe(
+                self._send(client, {"type": "audio", "data": _b64(audio),
+                                    "sample_rate": SAMPLE_RATE}), loop).result()
+            send_sync({"type": "text", "text": chat.TOOL_PHRASE + " ", **origin})
 
         try:
             reply = await loop.run_in_executor(
@@ -225,45 +365,64 @@ class Brain:
                                             on_tool=on_tool, on_token=on_token))
         except Exception as e:
             self.messages.pop()  # drop the user turn on error
-            await ws.send(json.dumps({"type": "error", "error": str(e)}))
-            await ws.send(json.dumps({"type": "done"}))
+            await self._send(client, {"type": "error", "error": str(e)})
+            await self._send(client, {"type": "done", **origin})
             return
         self.messages.append({"role": "assistant", "content": reply or ""})
         if reply:
-            await self._speak(ws, reply, loop)
-        await ws.send(json.dumps({"type": "done"}))
-        print(f"[turn] {user[:50]!r} -> {len(reply or '')} chars", flush=True)
+            await self._speak(client, reply, loop)
+        await self._send(client, {"type": "done", **origin})
+        print(f"[turn] {client.name}: {job.text[:50]!r} -> {len(reply or '')} chars",
+              flush=True)
 
-    async def _cmd(self, ws, cmd, args, loop):
+    async def _cmd(self, job: Job):
+        client = job.client
+        loop = asyncio.get_running_loop()
+        cmd, args = job.cmd, job.args
         if cmd == "/reset":
             self.messages = [{"role": "system", "content": self.system}]
-            await ws.send(json.dumps({"type": "cmd_reply", "text": "(history cleared)"}))
+            self.recent.clear()
+            await self._send(client, {"type": "cmd_reply", "text": "(history cleared)"})
         elif cmd == "/prompt":
-            await ws.send(json.dumps({"type": "cmd_reply", "text": self.system}))
+            await self._send(client, {"type": "cmd_reply", "text": self.system})
         elif cmd == "/think":
             self.think = not self.think
             state = ("ON (force reasoning every message)" if self.think
                      else "off (auto-route)")
-            await ws.send(json.dumps({"type": "cmd_reply", "text": f"thinking: {state}"}))
+            await self._send(client, {"type": "cmd_reply", "text": f"thinking: {state}"})
         elif cmd == "/voices":
             if args and args in VOICES:
                 self.synth.set_voice(args)
-                await self._speak(ws, f"Voice set to {args}. How do I sound now?", loop)
-                await ws.send(json.dumps({"type": "cmd_reply", "text": f"voice: {args}"}))
+                await self._speak(client, f"Voice set to {args}. How do I sound now?", loop)
+                await self._send(client, {"type": "cmd_reply", "text": f"voice: {args}"})
             else:
                 lines = ["Available voices (current marked with *):"]
                 lines += [f"  {'*' if v == self.synth.voice else ' '} {v}" for v in VOICES]
-                await ws.send(json.dumps({"type": "cmd_reply", "text": "\n".join(lines)}))
+                await self._send(client, {"type": "cmd_reply", "text": "\n".join(lines)})
         else:
-            await ws.send(json.dumps({"type": "cmd_reply", "text": f"(unknown command: {cmd})"}))
+            await self._send(client, {"type": "cmd_reply", "text": f"(unknown command: {cmd})"})
         # End every command turn with `done`, like text/audio turns, so clients can
-        # drain uniformly (break on done) regardless of turn type.
-        await ws.send(json.dumps({"type": "done"}))
+        # drain uniformly regardless of turn type.
+        await self._send(client, {"type": "done", **self._origin(client)})
 
 
-async def handle_client(ws, brain):
+async def handle_client(ws, brain: Brain, client: Client):
     loop = asyncio.get_running_loop()
-    print(f"[client] connected", flush=True)
+    print(f"[client] connected: {client.name} ({client.id})", flush=True)
+    brain.add_client(client)
+
+    # Welcome + late-join sync first, THEN announce to the others (the new
+    # client doesn't need its own "joined" event, and history should land
+    # before any peer chatter).
+    await brain._send(client, {"type": "welcome", "client_id": client.id,
+                               "name": client.name})
+    tail = [m for m in brain.messages if m["role"] != "system"][-brain.HISTORY_TAIL:]
+    await brain._send(client, {"type": "history", "messages": tail,
+                               "in_turn": brain.in_turn or not brain.queue.empty()})
+    await brain._broadcast({"type": "peer", "client_id": client.id,
+                            "name": client.name, "event": "joined"},
+                           exclude=client)
+
     try:
         async for raw in ws:
             try:
@@ -274,49 +433,86 @@ async def handle_client(ws, brain):
             if t == "text":
                 user = (msg.get("text") or "").strip()
                 if user:
-                    async with brain.lock:
-                        await brain._turn(ws, user, loop)
+                    await brain.submit(Job("text", client, text=user))
             elif t == "audio":
                 audio = np.frombuffer(base64.b64decode(msg["data"]), np.float32)
                 sr = int(msg.get("sample_rate", 16000))
                 if sr != 16000:
                     audio = _resample_to_16k(audio, sr)
-                    print(f"[client] resampled {sr}Hz -> 16000Hz ({len(audio)} samples)", flush=True)
+                    print(f"[client] resampled {sr}Hz -> 16000Hz ({len(audio)} samples)",
+                          flush=True)
                 heard, elapsed, _dur = await loop.run_in_executor(None, transcribe, audio)
                 heard = heard.strip()
-                await ws.send(json.dumps({"type": "heard", "text": heard,
-                                          "elapsed": round(elapsed, 2)}))
+                await brain._send(client, {"type": "heard", "text": heard,
+                                           "elapsed": round(elapsed, 2),
+                                           **brain._origin(client)})
                 if not heard:
-                    await ws.send(json.dumps({"type": "done"}))
+                    await brain._send(client, {"type": "done", **brain._origin(client)})
                     continue
-                async with brain.lock:
-                    await brain._turn(ws, heard, loop)
+                if brain._is_duplicate(heard):
+                    # Another device already asked this (multi-mic echo).
+                    print(f"[dedup] dropped near-duplicate: {heard[:50]!r} "
+                          f"(from {client.name})", flush=True)
+                    await brain._send(client, {"type": "deduped", "text": heard})
+                    await brain._send(client, {"type": "done", **brain._origin(client)})
+                    continue
+                await brain.submit(Job("text", client, text=heard))
             elif t == "cmd":
-                await brain._cmd(ws, msg.get("cmd", ""), (msg.get("args") or "").strip(), loop)
+                await brain.submit(Job("cmd", client, cmd=msg.get("cmd", ""),
+                                       args=(msg.get("args") or "").strip()))
             elif t == "stop":
-                # Stage 1a: the whole reply is synthesized after the turn, so there's
-                # nothing to cancel yet. Real barge-in (flush audio + cancel LLM) = Stage 2.
-                await ws.send(json.dumps({"type": "done"}))
+                # Stage 2: still nothing to cancel (the reply is synthesized after
+                # the turn). Real barge-in (flush audio + cancel LLM) = VAD stage.
+                await brain._send(client, {"type": "done", **brain._origin(client)})
     except websockets.ConnectionClosed:
         pass
+    finally:
+        brain.remove_client(client)
+        await brain._broadcast({"type": "peer", "client_id": client.id,
+                                "name": client.name, "event": "left"})
+        print(f"[client] disconnected: {client.name}", flush=True)
+
+
+def _resolve_token(cli_token: str | None, no_auth: bool) -> str | None:
+    """--token > VOICE_TOKEN env > generated (printed). None = auth disabled."""
+    if no_auth:
+        return None
+    token = cli_token or os.environ.get("VOICE_TOKEN")
+    if token:
+        return token
+    token = secrets.token_urlsafe(9)
+    print(f"[auth] no token configured — generated one for this run: {token}",
+          flush=True)
+    return token
 
 
 def main():
+    global TOKEN
     parser = argparse.ArgumentParser()
     parser.add_argument("--host", default=HOST)
-    parser.add_argument("--port", type=int, default=DEFAULT_PORT)
+    parser.add_argument("--port", default=DEFAULT_PORT)
     parser.add_argument("--voice", default="af_heart")
     parser.add_argument("--tts-device", default="auto", choices=["auto", "cpu", "cuda"])
     parser.add_argument("--model", default="qwen4-35b-a3b-gguf")
     parser.add_argument("--no-tls", action="store_true",
                         help="serve plain ws://http instead of wss://https "
                              "(mic then only works from localhost)")
+    parser.add_argument("--token", default=None,
+                        help="shared auth token (or VOICE_TOKEN env; generated "
+                             "and printed if neither is set)")
+    parser.add_argument("--no-auth", action="store_true",
+                        help="disable the token check entirely")
     args = parser.parse_args()
 
+    TOKEN = _resolve_token(args.token, args.no_auth)
     brain = Brain(voice=args.voice, tts_device=args.tts_device, model=args.model)
 
     async def handler(ws):
-        await handle_client(ws, brain)
+        # Identity from the handshake query: ?name=phone (id is random per conn).
+        qs = parse_qs(urlparse(ws.request.path if hasattr(ws, "request") else "/").query)
+        name = (qs.get("name") or ["client"])[0][:32]
+        client = Client(id=secrets.token_hex(4), name=name, ws=ws)
+        await handle_client(ws, brain, client)
 
     ssl_ctx = None
     if not args.no_tls:
@@ -326,16 +522,21 @@ def main():
     scheme, pagescheme = ("wss", "https") if ssl_ctx else ("ws", "http")
 
     async def amain():
+        worker = asyncio.create_task(brain.run())  # FIFO turn worker
         async with websockets.serve(handler, args.host, args.port,
                                    max_size=16 * 2**20,  # long TTS replies can be several MB
                                    process_request=process_request,
                                    ssl=ssl_ctx):
             print(f"[server] assistant on {scheme}://{args.host}:{args.port} "
-                  f"(model {args.model}, voice {args.voice}) — waiting for clients", flush=True)
+                  f"(model {args.model}, voice {args.voice}) — waiting for clients",
+                  flush=True)
             print(f"[server] web client:  {pagescheme}://{_lan_ip()}:{args.port}/ "
                   f"(open on a phone/laptop on the LAN; accept the self-signed cert once)",
                   flush=True)
-            await asyncio.Future()  # run forever
+            if TOKEN:
+                print(f"[server] token: {TOKEN}  (clients pass ?token=...; "
+                      f"--no-auth disables)", flush=True)
+            await worker
 
     asyncio.run(amain())
 

@@ -88,7 +88,19 @@ This matches the project's "small, verifiable steps" ethos. No big-bang rewrite.
 - **Stage 2 — multi-client, one shared conversation:** all clients tap into **one conversation**
   (single-user-multi-device); **light LLM request queue**; handle the **multi-mic case** (two devices
   may pick up the same speech → process one turn at a time, dedup near-identical transcripts);
-  **token auth**; **mDNS discovery** (`assistant.local`).
+  **token auth**. ~~mDNS discovery (`assistant.local`)~~ — dropped (bookmark `https://<ip>:8765/` instead).
+  > **STATUS (2026-12): implemented & verified.** `server.py`: `Client` registry + `Brain` broadcast
+  > (text/`user`/`heard`/`tool` events fan out to all clients tagged with `origin`+`name`; **TTS audio
+  > goes to the origin device only** — one speaker at a time, observers read text); single FIFO turn
+  > worker (`brain.run()`, cap `MAX_PENDING=3`, over cap → `busy`); transcript-level multi-mic dedup
+  > (fuzzy match vs the last 10 s, `DEDUP_RATIO=0.85` → `deduped`); presence (`peer joined/left`);
+  > late-join sync (`welcome` + `history` tail + `in_turn`); token auth via `?token=` on the WS
+  > handshake (401 on mismatch; `--token`/`VOICE_TOKEN`, generated+printed if unset, `--no-auth` to
+  > disable). `client.py`: concurrent send/recv (sends no longer block on `done`), `--token`/`--name`,
+  > renders peers' turns. `web/index.html`: token prompt (localStorage), origin-labeled turns,
+  > history/presence/dedup/busy handling. Verified e2e: two+ clients share one conversation, audio
+  > only to the origin, queue cap → busy, dedup drops near-identical transcripts, wrong token → 401,
+  > late joiner gets history, `/reset` clears for everyone.
 - **Stage 3 — hands-free + more clients (later):** **wake word** (openWakeWord) for hands-free on the
   web client; a **polished phone UX**; a **smart speaker** (OVOS / Home Assistant Voice, or a thin
   custom speaker client — decision held).
