@@ -251,7 +251,7 @@ Researched before implementation (same approach as STT/TTS). Sources: VoxRT on-d
 
 ## Next steps
 
-1. **Networked assistant (DESIGN.md)** — **Stage 2 done & verified (2026-12); Stage 1 below.** Stage 2 adds multi-client shared conversation: client registry + broadcast (text/`user`/`heard`/`tool` to all clients tagged with `origin`+`name`; **TTS audio to the origin device only**), a single FIFO turn worker (cap 3 queued → `busy`), fuzzy transcript dedup for multi-mic echoes (10 s window, ratio ≥ 0.85 → `deduped`), `peer` presence events, `welcome`/`history` late-join sync, and **token auth** (`?token=` on the WS handshake, 401 on mismatch; `--token`/`VOICE_TOKEN`, auto-generated + printed if unset, `--no-auth` to disable). ~~mDNS~~ dropped — bookmark the URL. Both clients updated (`client.py --token --name`, concurrent send/recv; `web/index.html` token prompt + origin-labeled turns). **Next: hands-free (VAD) + barge-in.**
+1. **Networked assistant (DESIGN.md)** — **Stage 2 done & verified (2026-12); Stage 1 below.** Stage 2 adds multi-client shared conversation: client registry + broadcast (text/`user`/`heard`/`tool` to all clients tagged with `origin`+`name`; **TTS audio to the origin device only**), a single FIFO turn worker (cap 3 queued → `busy`), fuzzy transcript dedup for multi-mic echoes (10 s window, ratio ≥ 0.85 → `deduped`), `peer` presence events, `welcome`/`history` late-join sync, and **optional token auth** (off by default — LAN-only, behind a firewall; `--token`/`VOICE_TOKEN` to enable, `?token=` on the WS handshake, 401 on mismatch). ~~mDNS~~ dropped — bookmark the URL. Both clients updated (`client.py --token --name`, concurrent send/recv; `web/index.html` token prompt + origin-labeled turns). **Next: hands-free (VAD) + barge-in.**
 2. **Stage 1 (context)** — **done & verified (2026-12).** `server.py` (asyncio `websockets` server, one shared conversation, STT+TTS server-side, streams text deltas + TTS audio; every turn ends with `done`), `client.py` (terminal thin client: type or `!` push-to-talk, plays streamed TTS, `/reset` `/think` `/prompt` `/voices`), `web/index.html` (browser client: text + hold-to-talk + `/` commands (`/reset` `/think` `/voices` `/prompt`), Web Audio playback; **served over HTTPS on the same port** via a `process_request` hook — the mic needs a secure context, so it's TLS by default with an auto-generated self-signed cert; a phone opens `https://<server-ip>:8765/` and accepts the cert once). The web client reports its **actual** mic sample rate in the `audio` message (browsers — notably Firefox — often ignore the `AudioContext({sampleRate:16000})` request and run at 48 kHz); `server.py` resamples to 16 kHz before STT, which is why networked voice chat transcribes as cleanly as the local REPL. `chat.run_turn()` gained an `on_token` callback; `tts.py` gained a synthesis-only `Synthesizer`. **All turn types e2e-verified** over one connection: text, weather tool, `/think`, `/voices`, `/reset`, audio-STT. **Next: Stage 2** — multi-client shared conversation, LLM request queue, multi-mic dedup, token auth, mDNS discovery.
 3. **Hands-free voice input + barge-in** — researched (VAD landscape above). **Phase 1:** Silero VAD v6 + endpointing to drop the `!` key (hands-free, half-duplex). **Phase 2:** barge-in via reference-signal AEC (Option B, pure numpy), escalating to `aec-audio-processing` (Option C) if double-talk is rough; keep `!` PTT as fallback. Re-test on real mic audio before committing (Parakeet TDT 0.6B v3 remains the STT upgrade path if small.en isn't accurate enough).
 4. **Full loop** — mic → VAD → STT → LLM (stream) → TTS, with barge-in (TTS side is ready: `chat.py --voice` synthesizes and plays each reply; `--stream-tts` gives per-sentence speak-while-generating for latency).
@@ -274,16 +274,17 @@ python3 edge_cases.py                  # edge-case interrogation (manual review)
 .venv/bin/python stt.py                             # STT benchmark on ab_streaming/ ground truth (WER + RTF)
 .venv/bin/python stt.py some.wav                    # transcribe a single WAV
 .venv/bin/python mic_test.py --save mic_samples/x.wav   # mic → STT smoke test
-.venv/bin/python server.py --port 8765       # assistant server (multi-client; prints token)
-.venv/bin/python client.py --token <token>   # terminal client (--name desk, --mic for PTT)
+.venv/bin/python server.py --port 8765       # assistant server (multi-client)
+.venv/bin/python client.py                   # terminal client (--name desk, --mic for PTT)
 # web client: the server serves web/index.html over HTTPS on the SAME port as the WS.
 #   open https://<server-ip>:8765/ on a phone/laptop (the LAN IP is printed on startup).
 #   The mic needs a secure context, so it's TLS by default: a self-signed cert is
 #   auto-generated in certs/ on first run — accept the warning once on the phone.
 #   ?host=&port= to override the target. (--no-tls gives plain ws://http, but then
 #   the mic only works from localhost.)
-#   Auth: the WS handshake requires ?token=... (401 otherwise). The terminal
-#   client takes --token; the web page prompts once and remembers it (localStorage).
+#   Auth is OFF by default (LAN-only use). With --token on the server, clients
+#   must pass it: --token on client.py, or the web page prompts once and
+#   remembers it (localStorage).
 .venv/bin/python ab_streaming.py                    # A/B: streaming vs whole-response synthesis (saves WAVs + plays)
 .venv/bin/python judge_streaming.py                 # pairwise audio judge on the A/B WAVs
 .venv/bin/python prosody_tune.py --pairwise --voice af_heart   # prosody tuning (5 candidates, pairwise judge)

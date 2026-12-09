@@ -19,8 +19,8 @@ Stage 2 (multi-client, one shared conversation — see DESIGN.md):
   * Presence: {"type":"peer", ...joined/left} so clients see who's on.
   * Late-join sync: a new client gets the tail of the conversation + whether
     a turn is in flight ({"type":"history", ...}).
-  * Token auth: shared secret via ?token= on the WebSocket handshake (401 on
-    mismatch). Generated and printed on first run if not provided.
+  * Token auth (OPTIONAL, off by default): shared secret via ?token= on the
+    WebSocket handshake (401 on mismatch). Enable with --token / VOICE_TOKEN.
 
 Wire protocol (JSON over WebSocket):
   client -> server:
@@ -50,12 +50,12 @@ process_request() splits the two on the "Upgrade: websocket" header. Browsers
 only allow the mic (getUserMedia) in a secure context, so the server serves
 over TLS by default with a self-signed cert (auto-generated in certs/).
 
-Auth: pass the token on the WebSocket URL (?token=...). The server prints the
-token on startup (or generates one). --no-auth disables the check.
+Auth is OFF by default (LAN-only, behind a firewall, single household). To turn
+it on: --token hunter2 (or VOICE_TOKEN env); clients then pass ?token=...
 
 Run:
     .venv/bin/python server.py
-    .venv/bin/python server.py --voice af_bella --port 8765 --token hunter2
+    .venv/bin/python server.py --voice af_bella --port 8765
 """
 import argparse
 import asyncio
@@ -191,8 +191,9 @@ TOKEN: str | None = None
 def process_request(connection, request):
     """Serve the web client for plain HTTP; let WebSocket handshakes proceed.
 
-    Token auth gates the WebSocket handshake only (?token=...; the static page
-    is harmless without it). Returning None lets the handshake continue.
+    Token auth (when enabled) gates the WebSocket handshake only (?token=...;
+    the static page is harmless without it). Returning None lets the handshake
+    continue.
     """
     if request.headers.get("Upgrade", "").lower() != "websocket":
         return _serve_static(connection, request)
@@ -473,17 +474,14 @@ async def handle_client(ws, brain: Brain, client: Client):
         print(f"[client] disconnected: {client.name}", flush=True)
 
 
-def _resolve_token(cli_token: str | None, no_auth: bool) -> str | None:
-    """--token > VOICE_TOKEN env > generated (printed). None = auth disabled."""
-    if no_auth:
-        return None
-    token = cli_token or os.environ.get("VOICE_TOKEN")
-    if token:
-        return token
-    token = secrets.token_urlsafe(9)
-    print(f"[auth] no token configured — generated one for this run: {token}",
-          flush=True)
-    return token
+def _resolve_token(cli_token: str | None) -> str | None:
+    """--token > VOICE_TOKEN env > None (auth off).
+
+    Auth is opt-in: this is a single-household, LAN-only, behind-a-firewall
+    setup, so a shared token is friction, not security. Set --token (or
+    VOICE_TOKEN) if you ever expose the port beyond the LAN.
+    """
+    return cli_token or os.environ.get("VOICE_TOKEN") or None
 
 
 def main():
@@ -498,13 +496,11 @@ def main():
                         help="serve plain ws://http instead of wss://https "
                              "(mic then only works from localhost)")
     parser.add_argument("--token", default=None,
-                        help="shared auth token (or VOICE_TOKEN env; generated "
-                             "and printed if neither is set)")
-    parser.add_argument("--no-auth", action="store_true",
-                        help="disable the token check entirely")
+                        help="enable shared-token auth (or VOICE_TOKEN env); "
+                             "off by default — LAN-only use needs no token")
     args = parser.parse_args()
 
-    TOKEN = _resolve_token(args.token, args.no_auth)
+    TOKEN = _resolve_token(args.token)
     brain = Brain(voice=args.voice, tts_device=args.tts_device, model=args.model)
 
     async def handler(ws):
@@ -534,8 +530,10 @@ def main():
                   f"(open on a phone/laptop on the LAN; accept the self-signed cert once)",
                   flush=True)
             if TOKEN:
-                print(f"[server] token: {TOKEN}  (clients pass ?token=...; "
-                      f"--no-auth disables)", flush=True)
+                print(f"[server] auth ON: clients must pass ?token={TOKEN}",
+                      flush=True)
+            else:
+                print("[server] auth off (default; --token to enable)", flush=True)
             await worker
 
     asyncio.run(amain())

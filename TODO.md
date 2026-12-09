@@ -59,8 +59,8 @@ fixed yet — this is the list to work through.
       token auth. ~~mDNS discovery~~ — dropped (bookmark the URL instead). See DESIGN.md for the
       full STATUS note. Highlights: client registry + broadcast (audio to origin only), FIFO turn
       worker with `MAX_PENDING=3` → `busy`, fuzzy transcript dedup (10 s window, ratio ≥ 0.85),
-      `peer` presence, `welcome`/`history` late-join sync, `?token=` handshake auth (401 on
-      mismatch, generated+printed if unset, `--no-auth` to disable).
+      `peer` presence, `welcome`/`history` late-join sync, and **optional** `?token=` handshake
+      auth (401 on mismatch) — off by default, enable with `--token`/`VOICE_TOKEN`.
 
 ## High priority (affect correctness or UX in normal use)
 

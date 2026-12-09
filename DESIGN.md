@@ -94,9 +94,9 @@ This matches the project's "small, verifiable steps" ethos. No big-bang rewrite.
   > goes to the origin device only** — one speaker at a time, observers read text); single FIFO turn
   > worker (`brain.run()`, cap `MAX_PENDING=3`, over cap → `busy`); transcript-level multi-mic dedup
   > (fuzzy match vs the last 10 s, `DEDUP_RATIO=0.85` → `deduped`); presence (`peer joined/left`);
-  > late-join sync (`welcome` + `history` tail + `in_turn`); token auth via `?token=` on the WS
-  > handshake (401 on mismatch; `--token`/`VOICE_TOKEN`, generated+printed if unset, `--no-auth` to
-  > disable). `client.py`: concurrent send/recv (sends no longer block on `done`), `--token`/`--name`,
+  > late-join sync (`welcome` + `history` tail + `in_turn`); **optional** token auth via `?token=`
+  > on the WS handshake (401 on mismatch) — off by default (LAN-only, behind a firewall); enable with
+  > `--token`/`VOICE_TOKEN`. `client.py`: concurrent send/recv (sends no longer block on `done`), `--token`/`--name`,
   > renders peers' turns. `web/index.html`: token prompt (localStorage), origin-labeled turns,
   > history/presence/dedup/busy handling. Verified e2e: two+ clients share one conversation, audio
   > only to the origin, queue cap → busy, dedup drops near-identical transcripts, wrong token → 401,
