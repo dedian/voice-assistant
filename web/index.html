@@ -150,6 +150,11 @@ function onMessage(ev) {
     if (m.client_id !== myId)
       addTurn("sys", m.name + " " + m.event).textContent = "";
   } else if (m.type === "user") {
+    // A new question closes any previous reply turn. (The server sends `done`
+    // to the origin only, so observers must reset `cur` here — otherwise the
+    // next reply's deltas append to the PREVIOUS reply's bubble and display
+    // out of order.)
+    cur = null;
     const b = addTurn("you", mine ? "you" : m.name); b.textContent = m.text; scroll();
   } else if (m.type === "text") {
     if (mine) {
