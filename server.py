@@ -177,7 +177,7 @@ class Brain:
     serialized by self.lock. STT/TTS are server-side; clients are thin.
     """
 
-    def __init__(self, voice="af_heart", tts_device="auto", model="gemma4-12b-gguf"):
+    def __init__(self, voice="af_heart", tts_device="auto", model="qwen4-35b-a3b-gguf"):
         chat.MODEL = model
         self.model = model
         self.system = chat.build_system(open(chat.SYSTEM_PROMPT_FILE).read().strip())
@@ -307,7 +307,7 @@ def main():
     parser.add_argument("--port", type=int, default=DEFAULT_PORT)
     parser.add_argument("--voice", default="af_heart")
     parser.add_argument("--tts-device", default="auto", choices=["auto", "cpu", "cuda"])
-    parser.add_argument("--model", default="gemma4-12b-gguf")
+    parser.add_argument("--model", default="qwen4-35b-a3b-gguf")
     parser.add_argument("--no-tls", action="store_true",
                         help="serve plain ws://http instead of wss://https "
                              "(mic then only works from localhost)")

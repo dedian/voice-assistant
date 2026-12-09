@@ -11,7 +11,7 @@ mic → VAD → STT → LLM → TTS → speaker
                        └── done (faster-whisper small.en, push-to-talk)
 ```
 
-- **LLM**: `gemma4-12b-gguf` via llama-swap, OpenAI-compatible API at `http://localhost:8001` (thinking auto-routed per request)
+- **LLM**: `qwen4-35b-a3b-gguf` via llama-swap, OpenAI-compatible API at `http://localhost:8001` (default since Gemma issues; `--model gemma4-12b-gguf` still available)
 - **STT**: faster-whisper `small.en` (done, CPU int8, push-to-talk; Parakeet TDT 0.6B v3 = documented upgrade path)
 - **VAD**: Silero VAD v6 (researched ✅ — see VAD landscape below; hands-free + barge-in = next)
 - **TTS**: Kokoro-82M (done, CPU, whole-response by default)

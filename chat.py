@@ -24,7 +24,7 @@ import requests
 import tools
 
 BASE = "http://localhost:8001/v1"
-MODEL = "gemma4-12b-gguf"  # one model for everything; thinking toggled per-request via enable_thinking
+MODEL = "qwen4-35b-a3b-gguf"  # one model for everything; thinking toggled per-request via enable_thinking (gemma only)
 
 # The per-request enable_thinking toggle only works on models whose chat template exposes it
 # (the gemma family). Others — qwen4, gpt-oss — reject an explicit enable_thinking as a
@@ -243,8 +243,8 @@ def main():
                         help="push-to-talk: type ! to speak a message (faster-whisper STT)")
     parser.add_argument("--mic-device", type=int, default=13,
                         help="input device index (default 13 = pipewire default)")
-    parser.add_argument("--model", default="gemma4-12b-gguf",
-                        help="model id at localhost:8001 (default: gemma4-12b-gguf; thinking toggled per-request)")
+    parser.add_argument("--model", default="qwen4-35b-a3b-gguf",
+                        help="model id at localhost:8001 (default: qwen4-35b-a3b-gguf; thinking toggled per-request on gemma)")
     args = parser.parse_args()
 
     global MODEL, THINK, ENABLE_THINKING
