@@ -8,6 +8,17 @@ Usage:
     .venv/bin/python mic_test.py --save out.wav   # also save the recording
     .venv/bin/python mic_test.py --device 9       # different input device
 """
+# --- experiments bootstrap: repo root for core imports (tools/stt), data dirs ---
+import sys as _sys, pathlib as _pl
+_root = str(_pl.Path(__file__).resolve().parents[1])   # voice-assistant/
+_here = _pl.Path(__file__).resolve().parent            # experiments/
+if _root not in _sys.path:
+    _sys.path.insert(0, _root)
+DATA = _here / "data"
+RESULTS = _here / "results"
+PROMPT_VERSIONS = _here / "prompt_versions"
+# --- end bootstrap ---
+
 import argparse
 import os
 

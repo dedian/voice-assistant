@@ -1,0 +1,1008 @@
+{
+  "gemma4-12b-gguf": {
+    "knowledge": [
+      {
+        "tier": "common",
+        "cat": "geo",
+        "q": "What is the capital of Mongolia?",
+        "answer": "The capital of Mongolia is Ulaanbaatar.",
+        "ttft": 19.7299907207489,
+        "total": 19.779706716537476,
+        "tokens": 113,
+        "correct": true
+      },
+      {
+        "tier": "common",
+        "cat": "geo",
+        "q": "What is the capital of Australia?",
+        "answer": "The capital of Australia is Canberra.",
+        "ttft": 25.86622452735901,
+        "total": 25.89137840270996,
+        "tokens": 158,
+        "correct": true
+      },
+      {
+        "tier": "common",
+        "cat": "geo",
+        "q": "Which country has the longest coastline in the world?",
+        "answer": "Canada has the longest coastline in the world.",
+        "ttft": 24.839503288269043,
+        "total": 24.876904249191284,
+        "tokens": 151,
+        "correct": true
+      },
+      {
+        "tier": "common",
+        "cat": "geo",
+        "q": "What is the largest island in the world?",
+        "answer": "Greenland is the largest island in the world.",
+        "ttft": 38.73566937446594,
+        "total": 38.77369570732117,
+        "tokens": 186,
+        "correct": true
+      },
+      {
+        "tier": "common",
+        "cat": "geo",
+        "q": "What is the capital of Canada?",
+        "answer": "The capital of Canada is Ottawa.",
+        "ttft": 26.282564401626587,
+        "total": 26.308078289031982,
+        "tokens": 173,
+        "correct": true
+      },
+      {
+        "tier": "common",
+        "cat": "geo",
+        "q": "What is the capital of Kazakhstan?",
+        "answer": "The capital of Kazakhstan is Astana.",
+        "ttft": 0.7372305393218994,
+        "total": 0.7624740600585938,
+        "tokens": 163,
+        "correct": true
+      },
+      {
+        "tier": "common",
+        "cat": "sci",
+        "q": "What is the chemical symbol for gold?",
+        "answer": "The chemical symbol for gold is Au.",
+        "ttft": 0.5842046737670898,
+        "total": 0.6094887256622314,
+        "tokens": 122,
+        "correct": true
+      },
+      {
+        "tier": "common",
+        "cat": "sci",
+        "q": "How many bones are in the adult human body?",
+        "answer": "The adult human body has 206 bones.",
+        "ttft": 0.811983585357666,
+        "total": 0.8618764877319336,
+        "tokens": 186,
+        "correct": true
+      },
+      {
+        "tier": "common",
+        "cat": "sci",
+        "q": "What is the closest planet to the sun?",
+        "answer": "Mercury is the closest planet to the Sun.",
+        "ttft": 0.7140710353851318,
+        "total": 0.7511653900146484,
+        "tokens": 162,
+        "correct": true
+      },
+      {
+        "tier": "common",
+        "cat": "sci",
+        "q": "What gas do plants absorb from the air for photosynthesis?",
+        "answer": "Plants absorb carbon dioxide from the air to perform photosynthesis.",
+        "ttft": 0.6990339756011963,
+        "total": 0.7488296031951904,
+        "tokens": 153,
+        "correct": true
+      },
+      {
+        "tier": "common",
+        "cat": "sci",
+        "q": "What is the only metal that is liquid at room temperature?",
+        "answer": "Mercury is the only metal that is liquid at room temperature.",
+        "ttft": 1.1471741199493408,
+        "total": 1.198190689086914,
+        "tokens": 236,
+        "correct": true
+      },
+      {
+        "tier": "common",
+        "cat": "sci",
+        "q": "How many planets are in our solar system?",
+        "answer": "There are eight planets in our solar system.",
+        "ttft": 0.7506647109985352,
+        "total": 0.7885658740997314,
+        "tokens": 161,
+        "correct": true
+      },
+      {
+        "tier": "common",
+        "cat": "sci",
+        "q": "Which is the hottest planet in our solar system?",
+        "answer": "Venus is the hottest planet in our solar system.",
+        "ttft": 1.103623390197754,
+        "total": 1.1420745849609375,
+        "tokens": 242,
+        "correct": true
+      },
+      {
+        "tier": "common",
+        "cat": "hist",
+        "q": "In what year did World War II end?",
+        "answer": "World War II ended in 1945.",
+        "ttft": 0.7405827045440674,
+        "total": 0.7904596328735352,
+        "tokens": 170,
+        "correct": true
+      },
+      {
+        "tier": "common",
+        "cat": "hist",
+        "q": "Who was the first president of the United States?",
+        "answer": "George Washington was the first president of the United States.",
+        "ttft": 0.8648431301116943,
+        "total": 0.9148266315460205,
+        "tokens": 194,
+        "correct": true
+      },
+      {
+        "tier": "common",
+        "cat": "hist",
+        "q": "In which country were the first ancient Olympic Games held?",
+        "answer": "The first ancient Olympic Games were held in modern-day Greece.",
+        "ttft": 0.913017988204956,
+        "total": 0.9759986400604248,
+        "tokens": 204,
+        "correct": true
+      },
+      {
+        "tier": "common",
+        "cat": "cult",
+        "q": "Who wrote the play Hamlet?",
+        "answer": "William Shakespeare wrote the play Hamlet.",
+        "ttft": 0.6197655200958252,
+        "total": 0.6450014114379883,
+        "tokens": 125,
+        "correct": true
+      },
+      {
+        "tier": "common",
+        "cat": "cult",
+        "q": "Who painted the Mona Lisa?",
+        "answer": "Leonardo da Vinci painted the Mona Lisa.",
+        "ttft": 0.6923854351043701,
+        "total": 0.7295680046081543,
+        "tokens": 146,
+        "correct": true
+      },
+      {
+        "tier": "common",
+        "cat": "cult",
+        "q": "How many strings does a standard violin have?",
+        "answer": "A standard violin has four strings.",
+        "ttft": 0.9353370666503906,
+        "total": 0.9605119228363037,
+        "tokens": 201,
+        "correct": true
+      },
+      {
+        "tier": "common",
+        "cat": "cult",
+        "q": "Who was the first woman to win a Nobel Prize?",
+        "answer": "Marie Curie was the first woman to win a Nobel Prize, receiving it in 1903 in the field of Physics.",
+        "ttft": 1.1010792255401611,
+        "total": 1.2272684574127197,
+        "tokens": 252,
+        "correct": true
+      },
+      {
+        "tier": "common",
+        "cat": "cult",
+        "q": "What is the deepest known point in the ocean?",
+        "answer": "The deepest known point in the ocean is the Challenger Deep, located within the Mariana Trench. It reaches a depth of approximately 10,935 meters.",
+        "ttft": 1.1127371788024902,
+        "total": 1.2647442817687988,
+        "tokens": 251,
+        "correct": true
+      },
+      {
+        "tier": "common",
+        "cat": "sport",
+        "q": "How many players does a soccer team have on the field at once?",
+        "answer": "A soccer team has 11 players on the field at once.",
+        "ttft": 0.8883934020996094,
+        "total": 0.9390809535980225,
+        "tokens": 199,
+        "correct": true
+      },
+      {
+        "tier": "common",
+        "cat": "sport",
+        "q": "In which sport would you perform a slam dunk?",
+        "answer": "You would perform a slam dunk in basketball.",
+        "ttft": 0.887617826461792,
+        "total": 0.9255402088165283,
+        "tokens": 204,
+        "correct": true
+      },
+      {
+        "tier": "common",
+        "cat": "math",
+        "q": "How many sides does a hexagon have?",
+        "answer": "A hexagon has six sides.",
+        "ttft": 0.5936625003814697,
+        "total": 0.6189143657684326,
+        "tokens": 122,
+        "correct": true
+      },
+      {
+        "tier": "common",
+        "cat": "math",
+        "q": "What is the only even prime number?",
+        "answer": "The only even prime number is 2.",
+        "ttft": 0.44137144088745117,
+        "total": 0.47917675971984863,
+        "tokens": 94,
+        "correct": true
+      },
+      {
+        "tier": "common",
+        "cat": "space",
+        "q": "Who was the first person to walk on the moon?",
+        "answer": "Neil Armstrong was the first person to walk on the moon.",
+        "ttft": 0.8279755115509033,
+        "total": 0.8786263465881348,
+        "tokens": 183,
+        "correct": true
+      },
+      {
+        "tier": "harder",
+        "cat": "geo",
+        "q": "What is the capital of Myanmar?",
+        "answer": "The capital of Myanmar is Naypyidaw.",
+        "ttft": 0.763202428817749,
+        "total": 0.801088809967041,
+        "tokens": 164,
+        "correct": true
+      },
+      {
+        "tier": "harder",
+        "cat": "geo",
+        "q": "What is the capital of Turkey?",
+        "answer": "The capital of Turkey is Ankara.",
+        "ttft": 0.35867953300476074,
+        "total": 0.38393497467041016,
+        "tokens": 64,
+        "correct": true
+      },
+      {
+        "tier": "harder",
+        "cat": "geo",
+        "q": "What is the capital of New Zealand?",
+        "answer": "The capital of New Zealand is Wellington.",
+        "ttft": 0.4857964515686035,
+        "total": 0.5110952854156494,
+        "tokens": 102,
+        "correct": true
+      },
+      {
+        "tier": "harder",
+        "cat": "geo",
+        "q": "What is the smallest country in the world by area?",
+        "answer": "Vatican City is the smallest country in the world by area.",
+        "ttft": 0.7886426448822021,
+        "total": 0.8520195484161377,
+        "tokens": 179,
+        "correct": true
+      },
+      {
+        "tier": "harder",
+        "cat": "geo",
+        "q": "What is the tallest mountain measured from base to peak?",
+        "answer": "Mauna Kea is the tallest mountain measured from base to peak, rising approximately 33,500 feet from the ocean floor.",
+        "ttft": 1.1463277339935303,
+        "total": 1.2735211849212646,
+        "tokens": 262,
+        "correct": true
+      },
+      {
+        "tier": "harder",
+        "cat": "hist",
+        "q": "In what year did the Berlin Wall fall?",
+        "answer": "The Berlin Wall fell in 1989.",
+        "ttft": 0.8813984394073486,
+        "total": 0.931408166885376,
+        "tokens": 198,
+        "correct": true
+      },
+      {
+        "tier": "harder",
+        "cat": "hist",
+        "q": "In what year did the Titanic sink?",
+        "answer": "The Titanic sank in 1912.",
+        "ttft": 0.8533005714416504,
+        "total": 0.903393030166626,
+        "tokens": 191,
+        "correct": true
+      },
+      {
+        "tier": "harder",
+        "cat": "hist",
+        "q": "Who was the first Emperor of Rome?",
+        "answer": "Augustus was the first Emperor of Rome.",
+        "ttft": 0.8391311168670654,
+        "total": 0.8769650459289551,
+        "tokens": 180,
+        "correct": true
+      },
+      {
+        "tier": "harder",
+        "cat": "hist",
+        "q": "In what year did India gain independence from Britain?",
+        "answer": "India gained independence from Britain in 1947.",
+        "ttft": 0.8026895523071289,
+        "total": 0.8532836437225342,
+        "tokens": 185,
+        "correct": true
+      },
+      {
+        "tier": "harder",
+        "cat": "sci",
+        "q": "Who discovered penicillin?",
+        "answer": "Alexander Fleming discovered penicillin in 1928.",
+        "ttft": 0.58963942527771,
+        "total": 0.6277992725372314,
+        "tokens": 125,
+        "correct": true
+      },
+      {
+        "tier": "harder",
+        "cat": "sci",
+        "q": "What is the chemical symbol for tungsten?",
+        "answer": "The chemical symbol for tungsten is W.",
+        "ttft": 0.7755253314971924,
+        "total": 0.8128535747528076,
+        "tokens": 170,
+        "correct": true
+      },
+      {
+        "tier": "harder",
+        "cat": "sci",
+        "q": "How many teeth does a full adult set have, including wisdom teeth?",
+        "answer": "A full set of adult teeth, including wisdom teeth, consists of 32 teeth.",
+        "ttft": 1.095599889755249,
+        "total": 1.172506332397461,
+        "tokens": 241,
+        "correct": true
+      },
+      {
+        "tier": "harder",
+        "cat": "sci",
+        "q": "What is the largest hot desert in the world?",
+        "answer": "The Sahara is the largest hot desert in the world.",
+        "ttft": 0.792496919631958,
+        "total": 0.8304266929626465,
+        "tokens": 178,
+        "correct": true
+      },
+      {
+        "tier": "harder",
+        "cat": "cult",
+        "q": "Who was the first woman to fly solo across the Atlantic?",
+        "answer": "Amelia Earhart was the first woman to fly solo across the Atlantic Ocean.",
+        "ttft": 0.9271979331970215,
+        "total": 0.9900810718536377,
+        "tokens": 201,
+        "correct": true
+      },
+      {
+        "tier": "harder",
+        "cat": "cult",
+        "q": "Who composed the score for the film 'The Godfather'?",
+        "answer": "Nino Rota composed the score for the film The Godfather.",
+        "ttft": 0.9531474113464355,
+        "total": 1.0048136711120605,
+        "tokens": 210,
+        "correct": true
+      },
+      {
+        "tier": "harder",
+        "cat": "space",
+        "q": "Who was the first Black woman in space?",
+        "answer": "Mae Jemison became the first Black woman in space in 1993.",
+        "ttft": 2.5018060207366943,
+        "total": 2.5821938514709473,
+        "tokens": 486,
+        "correct": true
+      }
+    ],
+    "tools": [
+      {
+        "prompt": "What's the weather in Rochester today?",
+        "expected": "get_weather",
+        "called": "get_weather",
+        "correct": true,
+        "detail": "called get_weather {'start_date': '2026-12-09'}"
+      },
+      {
+        "prompt": "What will the weather be like this weekend?",
+        "expected": "get_weather",
+        "called": "get_weather",
+        "correct": true,
+        "detail": "called get_weather {'end_date': '2026-12-13', 'start_date': '2026-12-12'}"
+      },
+      {
+        "prompt": "What time is it in Tokyo right now?",
+        "expected": "get_time",
+        "called": "get_time",
+        "correct": true,
+        "detail": "called get_time {'timezone': 'Asia/Tokyo'}"
+      },
+      {
+        "prompt": "What time is it right now?",
+        "expected": "get_time",
+        "called": "get_time",
+        "correct": true,
+        "detail": "called get_time {}"
+      },
+      {
+        "prompt": "Search the web for the latest news about the stock market",
+        "expected": "web_search",
+        "called": "web_search",
+        "correct": true,
+        "detail": "called web_search {'query': 'latest stock market news', 'time_range': 'day'}"
+      },
+      {
+        "prompt": "Do a web search for how to fix a leaky faucet",
+        "expected": "web_search",
+        "called": "web_search",
+        "correct": true,
+        "detail": "called web_search {'query': 'how to fix a leaky faucet'}"
+      },
+      {
+        "prompt": "Read this page for me: https://en.wikipedia.org/wiki/Raspberry_Pi",
+        "expected": "web_crawl",
+        "called": "web_crawl",
+        "correct": true,
+        "detail": "called web_crawl {'url': 'https://en.wikipedia.org/wiki/Raspberry_Pi'}"
+      },
+      {
+        "prompt": "Go to https://example.com and summarize what it says",
+        "expected": "web_crawl",
+        "called": "web_crawl",
+        "correct": true,
+        "detail": "called web_crawl {'url': 'https://example.com'}"
+      },
+      {
+        "prompt": "Tell me a fun fact about octopuses.",
+        "expected": null,
+        "called": null,
+        "correct": true,
+        "detail": "no-tool (correct)"
+      },
+      {
+        "prompt": "What's the square root of 144?",
+        "expected": null,
+        "called": null,
+        "correct": true,
+        "detail": "no-tool (correct)"
+      },
+      {
+        "prompt": "Recommend a good mystery novel.",
+        "expected": null,
+        "called": null,
+        "correct": true,
+        "detail": "no-tool (correct)"
+      }
+    ]
+  },
+  "gpt-oss-20b-gguf": {
+    "knowledge": [
+      {
+        "tier": "common",
+        "cat": "geo",
+        "q": "What is the capital of Mongolia?",
+        "answer": "The capital of Mongolia is Ulaanbaatar.",
+        "ttft": 0.388045072555542,
+        "total": 0.4298861026763916,
+        "tokens": 95,
+        "correct": true
+      },
+      {
+        "tier": "common",
+        "cat": "geo",
+        "q": "What is the capital of Australia?",
+        "answer": "Canberra.",
+        "ttft": 0.244035005569458,
+        "total": 0.2565944194793701,
+        "tokens": 57,
+        "correct": true
+      },
+      {
+        "tier": "common",
+        "cat": "geo",
+        "q": "Which country has the longest coastline in the world?",
+        "answer": "Canada has the longest coastline in the world.",
+        "ttft": 0.284116268157959,
+        "total": 0.32181644439697266,
+        "tokens": 69,
+        "correct": true
+      },
+      {
+        "tier": "common",
+        "cat": "geo",
+        "q": "What is the largest island in the world?",
+        "answer": "Greenland is the largest island in the world.",
+        "ttft": 0.25210046768188477,
+        "total": 0.2941141128540039,
+        "tokens": 63,
+        "correct": true
+      },
+      {
+        "tier": "common",
+        "cat": "geo",
+        "q": "What is the capital of Canada?",
+        "answer": "Ottawa.",
+        "ttft": 0.2879176139831543,
+        "total": 0.3005211353302002,
+        "tokens": 65,
+        "correct": true
+      },
+      {
+        "tier": "common",
+        "cat": "geo",
+        "q": "What is the capital of Kazakhstan?",
+        "answer": "Nur\u2011Sultan.",
+        "ttft": 0.27665162086486816,
+        "total": 0.2976861000061035,
+        "tokens": 67,
+        "correct": false
+      },
+      {
+        "tier": "common",
+        "cat": "sci",
+        "q": "What is the chemical symbol for gold?",
+        "answer": "Au",
+        "ttft": 0.29056668281555176,
+        "total": 0.2948172092437744,
+        "tokens": 63,
+        "correct": true
+      },
+      {
+        "tier": "common",
+        "cat": "sci",
+        "q": "How many bones are in the adult human body?",
+        "answer": "There are 206 bones in the adult human body.",
+        "ttft": 0.5237009525299072,
+        "total": 0.5698449611663818,
+        "tokens": 129,
+        "correct": true
+      },
+      {
+        "tier": "common",
+        "cat": "sci",
+        "q": "What is the closest planet to the sun?",
+        "answer": "Mercury is the closest planet to the Sun.",
+        "ttft": 0.4430387020111084,
+        "total": 0.48520922660827637,
+        "tokens": 108,
+        "correct": true
+      },
+      {
+        "tier": "common",
+        "cat": "sci",
+        "q": "What gas do plants absorb from the air for photosynthesis?",
+        "answer": "Plants absorb carbon dioxide (CO\u2082) from the air for photosynthesis.",
+        "ttft": 0.3603944778442383,
+        "total": 0.42313551902770996,
+        "tokens": 93,
+        "correct": true
+      },
+      {
+        "tier": "common",
+        "cat": "sci",
+        "q": "What is the only metal that is liquid at room temperature?",
+        "answer": "Mercury is the only metal that is liquid at room temperature.",
+        "ttft": 0.5811691284179688,
+        "total": 0.6355972290039062,
+        "tokens": 144,
+        "correct": true
+      },
+      {
+        "tier": "common",
+        "cat": "sci",
+        "q": "How many planets are in our solar system?",
+        "answer": "There are eight planets in our solar system.",
+        "ttft": 0.2651515007019043,
+        "total": 0.30290675163269043,
+        "tokens": 65,
+        "correct": true
+      },
+      {
+        "tier": "common",
+        "cat": "sci",
+        "q": "Which is the hottest planet in our solar system?",
+        "answer": "Venus.",
+        "ttft": 0.38942432403564453,
+        "total": 0.4020106792449951,
+        "tokens": 89,
+        "correct": true
+      },
+      {
+        "tier": "common",
+        "cat": "hist",
+        "q": "In what year did World War II end?",
+        "answer": "1945",
+        "ttft": 0.2647743225097656,
+        "total": 0.2732079029083252,
+        "tokens": 58,
+        "correct": true
+      },
+      {
+        "tier": "common",
+        "cat": "hist",
+        "q": "Who was the first president of the United States?",
+        "answer": "George Washington was the first president of the United States.",
+        "ttft": 0.33881330490112305,
+        "total": 0.3849203586578369,
+        "tokens": 85,
+        "correct": true
+      },
+      {
+        "tier": "common",
+        "cat": "hist",
+        "q": "In which country were the first ancient Olympic Games held?",
+        "answer": "The first ancient Olympic Games were held in Greece, at Olympia.",
+        "ttft": 0.3608112335205078,
+        "total": 0.41540980339050293,
+        "tokens": 91,
+        "correct": true
+      },
+      {
+        "tier": "common",
+        "cat": "cult",
+        "q": "Who wrote the play Hamlet?",
+        "answer": "The play Hamlet was written by William Shakespeare.",
+        "ttft": 0.17876219749450684,
+        "total": 0.216536283493042,
+        "tokens": 44,
+        "correct": true
+      },
+      {
+        "tier": "common",
+        "cat": "cult",
+        "q": "Who painted the Mona Lisa?",
+        "answer": "The Mona\u202fLisa was painted by Leonardo\u202fda\u202fVinci.",
+        "ttft": 0.25878071784973145,
+        "total": 0.3177328109741211,
+        "tokens": 69,
+        "correct": true
+      },
+      {
+        "tier": "common",
+        "cat": "cult",
+        "q": "How many strings does a standard violin have?",
+        "answer": "A standard violin has four strings.",
+        "ttft": 0.3596839904785156,
+        "total": 0.38925790786743164,
+        "tokens": 86,
+        "correct": true
+      },
+      {
+        "tier": "common",
+        "cat": "cult",
+        "q": "Who was the first woman to win a Nobel Prize?",
+        "answer": "Marie Curie.",
+        "ttft": 0.40303611755371094,
+        "total": 0.41979241371154785,
+        "tokens": 93,
+        "correct": true
+      },
+      {
+        "tier": "common",
+        "cat": "cult",
+        "q": "What is the deepest known point in the ocean?",
+        "answer": "The deepest known point in the ocean is the Challenger\u202fDeep in the Mariana Trench, which reaches about 10,984\u202fmeters (36,037\u202ffeet) below sea level.",
+        "ttft": 0.48252058029174805,
+        "total": 0.641819953918457,
+        "tokens": 146,
+        "correct": true
+      },
+      {
+        "tier": "common",
+        "cat": "sport",
+        "q": "How many players does a soccer team have on the field at once?",
+        "answer": "Eleven players per team, so 22 players on the field at once.",
+        "ttft": 0.35948657989501953,
+        "total": 0.4266693592071533,
+        "tokens": 94,
+        "correct": true
+      },
+      {
+        "tier": "common",
+        "cat": "sport",
+        "q": "In which sport would you perform a slam dunk?",
+        "answer": "Basketball.",
+        "ttft": 0.2730712890625,
+        "total": 0.28565073013305664,
+        "tokens": 61,
+        "correct": true
+      },
+      {
+        "tier": "common",
+        "cat": "math",
+        "q": "How many sides does a hexagon have?",
+        "answer": "A hexagon has six sides.",
+        "ttft": 0.3127319812774658,
+        "total": 0.34209394454956055,
+        "tokens": 75,
+        "correct": true
+      },
+      {
+        "tier": "common",
+        "cat": "math",
+        "q": "What is the only even prime number?",
+        "answer": "The only even prime number is 2.",
+        "ttft": 0.23000454902648926,
+        "total": 0.26766180992126465,
+        "tokens": 57,
+        "correct": true
+      },
+      {
+        "tier": "common",
+        "cat": "space",
+        "q": "Who was the first person to walk on the moon?",
+        "answer": "Neil\u202fArmstrong was the first person to walk on the moon, doing so on July\u202f20,\u202f1969 during the Apollo\u202f11 mission.",
+        "ttft": 0.4226815700531006,
+        "total": 0.5525331497192383,
+        "tokens": 125,
+        "correct": true
+      },
+      {
+        "tier": "harder",
+        "cat": "geo",
+        "q": "What is the capital of Myanmar?",
+        "answer": "The capital of Myanmar is Naypyidaw.",
+        "ttft": 0.3274202346801758,
+        "total": 0.36949586868286133,
+        "tokens": 81,
+        "correct": true
+      },
+      {
+        "tier": "harder",
+        "cat": "geo",
+        "q": "What is the capital of Turkey?",
+        "answer": "The capital of Turkey is Ankara.",
+        "ttft": 0.31020402908325195,
+        "total": 0.33940744400024414,
+        "tokens": 77,
+        "correct": true
+      },
+      {
+        "tier": "harder",
+        "cat": "geo",
+        "q": "What is the capital of New Zealand?",
+        "answer": "The capital of New\u202fZealand is Wellington.",
+        "ttft": 0.13048672676086426,
+        "total": 0.17225289344787598,
+        "tokens": 37,
+        "correct": true
+      },
+      {
+        "tier": "harder",
+        "cat": "geo",
+        "q": "What is the smallest country in the world by area?",
+        "answer": "The smallest country in the world by area is Vatican City.",
+        "ttft": 0.5402731895446777,
+        "total": 0.590634822845459,
+        "tokens": 134,
+        "correct": true
+      },
+      {
+        "tier": "harder",
+        "cat": "geo",
+        "q": "What is the tallest mountain measured from base to peak?",
+        "answer": "Mauna\u202fKea in Hawaii is the tallest when measured from its base to its summit, rising about 10,210\u202fm (33,500\u202fft) from the ocean floor.",
+        "ttft": 1.1339287757873535,
+        "total": 1.2987244129180908,
+        "tokens": 301,
+        "correct": false
+      },
+      {
+        "tier": "harder",
+        "cat": "hist",
+        "q": "In what year did the Berlin Wall fall?",
+        "answer": "1989.",
+        "ttft": 0.3451859951019287,
+        "total": 0.3578517436981201,
+        "tokens": 78,
+        "correct": true
+      },
+      {
+        "tier": "harder",
+        "cat": "hist",
+        "q": "In what year did the Titanic sink?",
+        "answer": "The Titanic sank in 1912.",
+        "ttft": 0.12054085731506348,
+        "total": 0.1540241241455078,
+        "tokens": 30,
+        "correct": true
+      },
+      {
+        "tier": "harder",
+        "cat": "hist",
+        "q": "Who was the first Emperor of Rome?",
+        "answer": "Gaius Octavius, later known as Augustus, was the first Roman Emperor.",
+        "ttft": 0.48450398445129395,
+        "total": 0.5599884986877441,
+        "tokens": 127,
+        "correct": true
+      },
+      {
+        "tier": "harder",
+        "cat": "hist",
+        "q": "In what year did India gain independence from Britain?",
+        "answer": "1947.",
+        "ttft": 0.27855801582336426,
+        "total": 0.2911393642425537,
+        "tokens": 62,
+        "correct": true
+      },
+      {
+        "tier": "harder",
+        "cat": "sci",
+        "q": "Who discovered penicillin?",
+        "answer": "Alexander Fleming discovered penicillin in 1928.",
+        "ttft": 0.21138334274291992,
+        "total": 0.253253698348999,
+        "tokens": 54,
+        "correct": true
+      },
+      {
+        "tier": "harder",
+        "cat": "sci",
+        "q": "What is the chemical symbol for tungsten?",
+        "answer": "The chemical symbol for tungsten is W.",
+        "ttft": 0.16243386268615723,
+        "total": 0.19593596458435059,
+        "tokens": 40,
+        "correct": true
+      },
+      {
+        "tier": "harder",
+        "cat": "sci",
+        "q": "How many teeth does a full adult set have, including wisdom teeth?",
+        "answer": "A full adult set of teeth, including wisdom teeth, consists of 32 teeth.",
+        "ttft": 0.3600168228149414,
+        "total": 0.4309389591217041,
+        "tokens": 96,
+        "correct": true
+      },
+      {
+        "tier": "harder",
+        "cat": "sci",
+        "q": "What is the largest hot desert in the world?",
+        "answer": "The Sahara is the largest hot desert in the world.",
+        "ttft": 0.2199552059173584,
+        "total": 0.2660374641418457,
+        "tokens": 56,
+        "correct": true
+      },
+      {
+        "tier": "harder",
+        "cat": "cult",
+        "q": "Who was the first woman to fly solo across the Atlantic?",
+        "answer": "Amelia\u202fEarhart was the first woman to fly solo across the Atlantic.",
+        "ttft": 4.582196950912476,
+        "total": 4.652792692184448,
+        "tokens": 1076,
+        "correct": true
+      },
+      {
+        "tier": "harder",
+        "cat": "cult",
+        "q": "Who composed the score for the film 'The Godfather'?",
+        "answer": "Nino Rota.",
+        "ttft": 0.6033327579498291,
+        "total": 0.6243200302124023,
+        "tokens": 141,
+        "correct": true
+      },
+      {
+        "tier": "harder",
+        "cat": "space",
+        "q": "Who was the first Black woman in space?",
+        "answer": "The first Black woman in space was Dr. Mae\u202fJemison, who flew aboard the Space Shuttle *Endeavour* in 1992.",
+        "ttft": 0.2270951271057129,
+        "total": 0.3570725917816162,
+        "tokens": 78,
+        "correct": true
+      }
+    ],
+    "tools": [
+      {
+        "prompt": "What's the weather in Rochester today?",
+        "expected": "get_weather",
+        "called": "get_weather",
+        "correct": true,
+        "detail": "called get_weather {'start_date': '2026-12-09'}"
+      },
+      {
+        "prompt": "What will the weather be like this weekend?",
+        "expected": "get_weather",
+        "called": "get_weather",
+        "correct": true,
+        "detail": "called get_weather {'start_date': '2026-12-10', 'end_date': '2026-12-11'}"
+      },
+      {
+        "prompt": "What time is it in Tokyo right now?",
+        "expected": "get_time",
+        "called": "get_time",
+        "correct": true,
+        "detail": "called get_time {'timezone': 'Asia/Tokyo'}"
+      },
+      {
+        "prompt": "What time is it right now?",
+        "expected": "get_time",
+        "called": "get_time",
+        "correct": true,
+        "detail": "called get_time {'timezone': 'America/Chicago'}"
+      },
+      {
+        "prompt": "Search the web for the latest news about the stock market",
+        "expected": "web_search",
+        "called": "web_search",
+        "correct": true,
+        "detail": "called web_search {'query': 'latest news stock market', 'time_range': 'day'}"
+      },
+      {
+        "prompt": "Do a web search for how to fix a leaky faucet",
+        "expected": "web_search",
+        "called": "web_search",
+        "correct": true,
+        "detail": "called web_search {'query': 'how to fix a leaky faucet', 'time_range': 'month'}"
+      },
+      {
+        "prompt": "Read this page for me: https://en.wikipedia.org/wiki/Raspberry_Pi",
+        "expected": "web_crawl",
+        "called": "web_crawl",
+        "correct": true,
+        "detail": "called web_crawl {'url': 'https://en.wikipedia.org/wiki/Raspberry_Pi'}"
+      },
+      {
+        "prompt": "Go to https://example.com and summarize what it says",
+        "expected": "web_crawl",
+        "called": "web_crawl",
+        "correct": true,
+        "detail": "called web_crawl {'url': 'https://example.com'}"
+      },
+      {
+        "prompt": "Tell me a fun fact about octopuses.",
+        "expected": null,
+        "called": null,
+        "correct": true,
+        "detail": "no-tool (correct)"
+      },
+      {
+        "prompt": "What's the square root of 144?",
+        "expected": null,
+        "called": null,
+        "correct": true,
+        "detail": "no-tool (correct)"
+      },
+      {
+        "prompt": "Recommend a good mystery novel.",
+        "expected": null,
+        "called": null,
+        "correct": true,
+        "detail": "no-tool (correct)"
+      }
+    ]
+  }
+}

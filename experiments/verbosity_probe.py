@@ -11,6 +11,17 @@ Measures completion-token count per answer (exact, from API usage) and prints a
 per-question side-by-side plus per-category averages. Run on the chattiest model
 (qwen4) since it's the one that second-guessed the old soft trigger.
 """
+# --- experiments bootstrap: repo root for core imports (tools/stt), data dirs ---
+import sys as _sys, pathlib as _pl
+_root = str(_pl.Path(__file__).resolve().parents[1])   # voice-assistant/
+_here = _pl.Path(__file__).resolve().parent            # experiments/
+if _root not in _sys.path:
+    _sys.path.insert(0, _root)
+DATA = _here / "data"
+RESULTS = _here / "results"
+PROMPT_VERSIONS = _here / "prompt_versions"
+# --- end bootstrap ---
+
 import argparse
 import json
 import sys
@@ -85,8 +96,8 @@ def summarize(results: dict):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--v4", default="system_prompt_v4.txt")
-    ap.add_argument("--v5", default="system_prompt_v5.txt")
+    ap.add_argument("--v4", default=str(PROMPT_VERSIONS / "system_prompt_v4.txt"))
+    ap.add_argument("--v5", default=str(PROMPT_VERSIONS / "system_prompt_v5.txt"))
     ap.add_argument("--temp", type=float, default=0.3)
     args = ap.parse_args()
     global TEMP

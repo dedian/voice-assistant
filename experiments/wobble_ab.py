@@ -19,6 +19,17 @@ Models are grouped (all gemma, then all qwen4) so each loads once.
 
 Usage:  .venv/bin/python wobble_ab.py
 """
+# --- experiments bootstrap: repo root for core imports (tools/stt), data dirs ---
+import sys as _sys, pathlib as _pl
+_root = str(_pl.Path(__file__).resolve().parents[1])   # voice-assistant/
+_here = _pl.Path(__file__).resolve().parent            # experiments/
+if _root not in _sys.path:
+    _sys.path.insert(0, _root)
+DATA = _here / "data"
+RESULTS = _here / "results"
+PROMPT_VERSIONS = _here / "prompt_versions"
+# --- end bootstrap ---
+
 import json
 import statistics
 import time
@@ -27,7 +38,7 @@ from datetime import date
 import requests
 
 BASE = "http://localhost:8001/v1"
-SYSTEM = open("system_prompt.txt").read().strip() + f"\n\nToday is {date.today().strftime('%A, %B %d, %Y')}."
+SYSTEM = open(f"{_root}/system_prompt.txt").read().strip() + f"\n\nToday is {date.today().strftime('%A, %B %d, %Y')}."
 
 MODELS = {
     "gemma": "gemma4-12b-gguf-noreasoning",
@@ -113,7 +124,7 @@ def main():
             print(f"    {ans.strip()}")
             print(f"    words={words} ttft={ttft:.2f}s total={total:.2f}s  corr={corr} hedge={hedge}")
 
-    with open("wobble_ab_results.json", "w") as f:
+    with open(RESULTS / "wobble_ab_results.json", "w") as f:
         json.dump(results, f, indent=2)
 
     print("\n" + "=" * 72)

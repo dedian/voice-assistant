@@ -23,31 +23,40 @@ The LLM chat loop is proven: the model answers quickly, concisely, and in a spok
 
 ### Files
 
+Core product files live at the repo root; all A/B harnesses, probes, and their
+data/results live under `experiments/`.
+
 | File | Purpose |
 |---|---|
-| `bench.py` | Benchmark harness: streams responses, measures TTFT + total latency across sample questions. Also defines `build_system()` (date injection) and `ask_with_messages()` |
-| `chat.py` | Interactive chat REPL: multi-turn, streaming to stdout. `--voice` = Kokoro TTS (whole-response by default, `--stream-tts` = per-sentence). `--mic` = push-to-talk voice input (type `!` to speak). Commands: `/quit`, `/reset`, `/prompt`, `/think` (force reasoning; auto-routed by default), `/voices [name]` (list/pick TTS voice at runtime). Tool calling wired in: `run_turn()` lets the model call `tools.py` functions (`get_time`, `web_search`, `web_crawl`) mid-turn |
-| `stt.py` | faster-whisper STT: `transcribe()` (WAV path or 16kHz float32 ndarray), `record_ptt()` (push-to-talk capture, pipewire default device), `load_wav()`, `wer()` + benchmark on `ab_streaming/` ground truth |
-| `mic_test.py` | Mic → STT smoke test: push-to-talk capture, transcribe, print, optional `--save` |
-| `ab_streaming.py` | A/B: per-sentence vs whole-response synthesis — same text, both modes, saves WAVs + prints timing + plays pairs |
-| `judge_streaming.py` | Pairwise audio judge on the A/B WAVs (5 matches/pair, shuffled order) |
-| `edge_cases.py` | Edge-case interrogation suite (ASR typos, lists, ramble bait, adversarial, multi-turn) — prints full responses for manual review |
-| `system_prompt.txt` | Current best system prompt (v9) |
-| `tts.py` | Kokoro-82M speaker: sentence queue, background synthesis thread, playback via sounddevice |
-| `system_prompt_v1.txt` … `system_prompt_v10.txt` | All prompt drafts, kept for comparison (v9 = current; v10 = volatility/hedge experiment, shelved) |
-| `reasoning_ab.py` | A/B harness: reasoning vs no-reasoning gemma4-12b — correctness + time-to-first-answer-token, standard + hard (CRT) banks |
+| `server.py` | Networked assistant server: WebSocket + HTTPS on one port (8765), serves `web/index.html`, TLS by default (`--no-tls` to disable) |
+| `client.py` | Terminal client: PTT (`!`) → STT → server → streamed TTS playback; permissive SSL for the self-signed cert |
+| `chat.py` | Chat engine + REPL: multi-turn, streaming, tool loop via `run_turn()` (used by both REPL and server). Commands: `/quit`, `/reset`, `/prompt`, `/think`, `/voices`. Per-model thinking-flag gate (`ENABLE_THINKING_MODELS`) |
+| `tools.py` | Tool registry (`@tool` decorator): `get_time`, `web_search` (SearXNG), `web_crawl` (Crawl4AI), `get_weather` (Open-Meteo, Rochester MN) |
+| `stt.py` | faster-whisper STT: `transcribe()`, `record_ptt()` (push-to-talk), peak-normalize + beam search; zero-VRAM CPU int8 |
+| `tts.py` | Kokoro-82M speaker: `Synthesizer` class (used by server) + sentence queue/REPL playback via sounddevice |
+| `web/index.html` | Browser client (mic capture, barge-in, chat UI) served by `server.py` over the same port as the WS |
+| `system_prompt.txt` | Current best system prompt |
 | `classifier_prompt.txt` | Routing-classifier prompt (HARD/EASY) — decides per message whether to enable thinking |
-| `classify_ab.py` | Router accuracy harness: 20-question balanced set, tracks routing accuracy + latency |
-| `classify_ab_results.json` | Saved router accuracy results (20/20) |
-| `model_ab.py` | A/B harness: gemma4-12b vs qwen3.6-35b-a3b vs qwen4-35b-a3b — general-knowledge accuracy (42 Qs, 2 tiers) + speed (TTFT/total/tok-per-s). Results in `model_ab_results.json` |
-| `tool_reliability.py` | Tool-calling reliability harness: tagged set across 5 categories (`get_time` / `web_search` / `confident` / `multi` / `none`) × N runs, scores tool-selection. `confident` probes overconfidence (current facts the model "knows"), `multi` needs search→crawl. `--categories` to subset. Results in `tool_reliability_results.json` |
-| `prompt_ab.py` | A/B two system prompts on tool-calling + hedging: per-category search-rate and hedge-rate (does it search volatile facts it "knows"? does it hedge when answering from memory?), plus an over-correction check on stable facts. Results in `prompt_ab_results.json` |
-| `verbosity_probe.py` | Verbosity A/B: runs two system prompts over simple + detail-ask questions, reports per-question token counts (deterministic at `--temp 0`) |
-| `prosody_tune.py` | Prosody tuning loop: prompt-style candidates → Kokoro → gemma4-12b audio judge. `--pairwise` for win-matrix judging |
-| `voice_judge.py` | Round-robin pairwise ranking of all `voice_samples/*.wav` by the audio judge |
-| `ab_listen.py` | A/B playback of voice samples in rotating rounds (position-bias control) |
-| `.venv/` | Python 3.12 venv (uv-managed) with `kokoro`, `sounddevice`, `scipy` — chat.py needs it for `--voice` |
-| `requirements.txt` | Pinned dependencies (bench/edge: requests; voice: kokoro, sounddevice, scipy, numpy) |
+| `.venv/` | Python 3.12 venv (uv-managed): kokoro, sounddevice, scipy, numpy, faster-whisper, websockets |
+| `requirements.txt` | Pinned dependencies |
+
+### Experiments (`experiments/`)
+
+All research harnesses moved here so the product root stays clean. Each script
+has a small bootstrap that puts the repo root on `sys.path` (so core imports
+like `tools`/`stt` work) and resolves data/result paths relative to itself —
+run them from anywhere:
+
+```
+.venv/bin/python experiments/<script>.py [args]
+```
+
+| Path | Contents |
+|---|---|
+| `experiments/*.py` | A/B + probe harnesses: `model_ab`, `gemma_ab`, `gptoss_ab`, `wobble_ab`, `reasoning_ab`, `prompt_ab`, `classify_ab`, `tool_reliability`, `verbosity_probe`, `edge_cases`, `bench`, `ab_streaming`, `judge_streaming`, `stt_turbo_ab`, `prosody_tune`, `voice_judge`, `ab_listen`, `mic_test`, `speed_probe2` |
+| `experiments/results/` | Saved harness results (`*_results.json`) |
+| `experiments/prompt_versions/` | Prompt drafts `system_prompt_v1.txt` … `v10.txt` (v9 = current; v10 = volatility/hedge experiment, shelved) |
+| `experiments/data/` | Generated audio + samples: `ab_streaming/`, `prosody_test/`, `voice_samples/`, `mic_samples/` |
 
 ### System prompt (v9, current)
 

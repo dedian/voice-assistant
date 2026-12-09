@@ -5,6 +5,17 @@ Usage: python3 bench.py [prompt_file]   (default: system_prompt.txt)
 
 Streams responses to measure time-to-first-token (TTFT) and total latency.
 """
+# --- experiments bootstrap: repo root for core imports (tools/stt), data dirs ---
+import sys as _sys, pathlib as _pl
+_root = str(_pl.Path(__file__).resolve().parents[1])   # voice-assistant/
+_here = _pl.Path(__file__).resolve().parent            # experiments/
+if _root not in _sys.path:
+    _sys.path.insert(0, _root)
+DATA = _here / "data"
+RESULTS = _here / "results"
+PROMPT_VERSIONS = _here / "prompt_versions"
+# --- end bootstrap ---
+
 import json
 import sys
 import time
@@ -73,7 +84,7 @@ def ask(system: str, user_msg: str):
 
 
 def main():
-    prompt_file = sys.argv[1] if len(sys.argv) > 1 else "system_prompt.txt"
+    prompt_file = sys.argv[1] if len(sys.argv) > 1 else f"{_root}/system_prompt.txt"
     system = build_system(open(prompt_file).read().strip())
     print(f"System prompt ({prompt_file}, {len(system)} chars):\n---\n{system}\n---\n")
 

@@ -18,6 +18,17 @@ Usage:
 
 All sample WAVs are saved to prosody_test/ so you can listen.
 """
+# --- experiments bootstrap: repo root for core imports (tools/stt), data dirs ---
+import sys as _sys, pathlib as _pl
+_root = str(_pl.Path(__file__).resolve().parents[1])   # voice-assistant/
+_here = _pl.Path(__file__).resolve().parent            # experiments/
+if _root not in _sys.path:
+    _sys.path.insert(0, _root)
+DATA = _here / "data"
+RESULTS = _here / "results"
+PROMPT_VERSIONS = _here / "prompt_versions"
+# --- end bootstrap ---
+
 import argparse
 import base64
 import io
@@ -41,7 +52,7 @@ REPO_ID = "hexgrad/Kokoro-82M"
 SAMPLE_RATE = 24000
 
 TODAY = time.strftime("Today is %A, %B %d, %Y.")
-BASE_SYSTEM = open("system_prompt.txt").read().strip()
+BASE_SYSTEM = open(f"{_root}/system_prompt.txt").read().strip()
 
 # Candidate = baseline prompt + style instruction. "faster" isolates the TTS
 # speed lever (same text instructions as baseline, different speed).
@@ -270,7 +281,7 @@ def main():
     ap.add_argument("--seed", type=int, default=42)
     args = ap.parse_args()
 
-    out = f"prosody_test/{args.voice}"
+    out = str(DATA / "prosody_test" / args.voice)
     os.makedirs(out, exist_ok=True)
     synth = Synth(args.voice)
     samples = generate_samples(synth, out)

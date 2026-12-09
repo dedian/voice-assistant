@@ -16,6 +16,17 @@ prompt keeps answers to 1-2 sentences (realistic voice length, comparable).
 
 Usage:  .venv/bin/python model_ab.py
 """
+# --- experiments bootstrap: repo root for core imports (tools/stt), data dirs ---
+import sys as _sys, pathlib as _pl
+_root = str(_pl.Path(__file__).resolve().parents[1])   # voice-assistant/
+_here = _pl.Path(__file__).resolve().parent            # experiments/
+if _root not in _sys.path:
+    _sys.path.insert(0, _root)
+DATA = _here / "data"
+RESULTS = _here / "results"
+PROMPT_VERSIONS = _here / "prompt_versions"
+# --- end bootstrap ---
+
 import json
 import time
 
@@ -193,7 +204,7 @@ def main():
     rows = []
     for m in MODELS:
         rows += run_model(m, warmed)
-    with open("model_ab_results.json", "w") as f:
+    with open(RESULTS / "model_ab_results.json", "w") as f:
         json.dump(rows, f, indent=2)
 
     # ---- accuracy per tier + overall ----

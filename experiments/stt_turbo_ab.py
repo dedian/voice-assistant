@@ -3,6 +3,17 @@
 Reproduces the "dropped words" stress test from the STT noise-floor probing,
 but compares the two model sizes at the same (new default) beam_size=5.
 """
+# --- experiments bootstrap: repo root for core imports (tools/stt), data dirs ---
+import sys as _sys, pathlib as _pl
+_root = str(_pl.Path(__file__).resolve().parents[1])   # voice-assistant/
+_here = _pl.Path(__file__).resolve().parent            # experiments/
+if _root not in _sys.path:
+    _sys.path.insert(0, _root)
+DATA = _here / "data"
+RESULTS = _here / "results"
+PROMPT_VERSIONS = _here / "prompt_versions"
+# --- end bootstrap ---
+
 import numpy as np
 from faster_whisper import WhisperModel
 from stt import load_wav, wer, BEAM_SIZE
@@ -31,7 +42,7 @@ def main():
 
     for key in ("da_vinci", "eggs", "tomatoes"):
         ref = TEXTS[key]
-        clean = load_wav(f"ab_streaming/{key}_B_whole.wav")
+        clean = load_wav(str(DATA / "ab_streaming" / f"{key}_B_whole.wav"))
         print(f"=== {key} ===")
         print(f"{'SNR':>8s}  {'small.en':>9s}  {'turbo':>9s}")
         for snr in (None, 3, 0, -3):

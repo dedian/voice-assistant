@@ -5,6 +5,17 @@ Usage: .venv/bin/python ab_listen.py af_heart af_sky af_nova [--rounds 3] [--gap
 
 Order rotates each round (position bias control). Prints the schedule first.
 """
+# --- experiments bootstrap: repo root for core imports (tools/stt), data dirs ---
+import sys as _sys, pathlib as _pl
+_root = str(_pl.Path(__file__).resolve().parents[1])   # voice-assistant/
+_here = _pl.Path(__file__).resolve().parent            # experiments/
+if _root not in _sys.path:
+    _sys.path.insert(0, _root)
+DATA = _here / "data"
+RESULTS = _here / "results"
+PROMPT_VERSIONS = _here / "prompt_versions"
+# --- end bootstrap ---
+
 import argparse
 import time
 
@@ -29,7 +40,7 @@ def main():
     ap.add_argument("--gap", type=float, default=1.0)
     args = ap.parse_args()
 
-    clips = [(v, *load(f"voice_samples/{v}.wav")) for v in args.voices]
+    clips = [(v, *load(str(DATA / "voice_samples" / f"{v}.wav"))) for v in args.voices]
     n = len(clips)
     rounds = [clips[r:] + clips[:r] for r in range(args.rounds)]
 

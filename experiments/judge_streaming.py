@@ -4,6 +4,17 @@
 Same text, two synthesis modes. N matches per pair with shuffled order.
 WAVs come from ab_streaming/ (run ab_streaming.py --no-play first).
 """
+# --- experiments bootstrap: repo root for core imports (tools/stt), data dirs ---
+import sys as _sys, pathlib as _pl
+_root = str(_pl.Path(__file__).resolve().parents[1])   # voice-assistant/
+_here = _pl.Path(__file__).resolve().parent            # experiments/
+if _root not in _sys.path:
+    _sys.path.insert(0, _root)
+DATA = _here / "data"
+RESULTS = _here / "results"
+PROMPT_VERSIONS = _here / "prompt_versions"
+# --- end bootstrap ---
+
 import base64
 import json
 import random
@@ -66,8 +77,8 @@ def main():
     pairs = ["eggs", "da_vinci", "tomatoes"]
     results = {}
     for name in pairs:
-        a = b64wav(f"ab_streaming/{name}_A_stream.wav")
-        b = b64wav(f"ab_streaming/{name}_B_whole.wav")
+        a = b64wav(str(DATA / "ab_streaming" / f"{name}_A_stream.wav"))
+        b = b64wav(str(DATA / "ab_streaming" / f"{name}_B_whole.wav"))
         wins = {"A": 0, "B": 0, "tie": 0}
         reasons = []
         for i in range(N_MATCHES):
@@ -83,7 +94,7 @@ def main():
         results[name] = wins
         print(f"{name}: {wins}\n")
 
-    with open("ab_streaming/judge_results.json", "w") as f:
+    with open(DATA / "ab_streaming" / "judge_results.json", "w") as f:
         json.dump(results, f, indent=2)
     print(json.dumps(results, indent=2))
 

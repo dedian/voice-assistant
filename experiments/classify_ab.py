@@ -7,6 +7,17 @@ prompt + logic chat.py uses per message, so it tracks routing accuracy as the
 prompt or model changes. Run: .venv/bin/python classify_ab.py
 Results saved to classify_ab_results.json.
 """
+# --- experiments bootstrap: repo root for core imports (tools/stt), data dirs ---
+import sys as _sys, pathlib as _pl
+_root = str(_pl.Path(__file__).resolve().parents[1])   # voice-assistant/
+_here = _pl.Path(__file__).resolve().parent            # experiments/
+if _root not in _sys.path:
+    _sys.path.insert(0, _root)
+DATA = _here / "data"
+RESULTS = _here / "results"
+PROMPT_VERSIONS = _here / "prompt_versions"
+# --- end bootstrap ---
+
 import json
 import time
 
@@ -14,7 +25,7 @@ import requests
 
 BASE = "http://localhost:8001/v1"
 MODEL = "gemma4-12b-gguf"
-PROMPT = open("classifier_prompt.txt").read().strip()
+PROMPT = open(f"{_root}/classifier_prompt.txt").read().strip()
 
 # Questions that should route EASY (direct fact / trivial op).
 EASY = [
@@ -88,7 +99,7 @@ def main():
     print(f"HARD routed right: {hard_ok}/{len(HARD)}   (false-EASY = under-think, the costly error)")
     print(f"Latency: avg {sum(lats) / len(lats):.3f}s, max {max(lats):.3f}s")
 
-    with open("classify_ab_results.json", "w") as f:
+    with open(RESULTS / "classify_ab_results.json", "w") as f:
         json.dump({"n_ok": n_ok, "n": n, "easy_ok": easy_ok, "hard_ok": hard_ok,
                    "rows": rows}, f, indent=2)
     print("\nSaved to classify_ab_results.json")

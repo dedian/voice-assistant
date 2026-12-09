@@ -18,6 +18,17 @@ per-question latency is clean; the swap/load cost is reported separately.
 
 Usage:  .venv/bin/python reasoning_ab.py
 """
+# --- experiments bootstrap: repo root for core imports (tools/stt), data dirs ---
+import sys as _sys, pathlib as _pl
+_root = str(_pl.Path(__file__).resolve().parents[1])   # voice-assistant/
+_here = _pl.Path(__file__).resolve().parent            # experiments/
+if _root not in _sys.path:
+    _sys.path.insert(0, _root)
+DATA = _here / "data"
+RESULTS = _here / "results"
+PROMPT_VERSIONS = _here / "prompt_versions"
+# --- end bootstrap ---
+
 import json
 import time
 from datetime import date
@@ -28,7 +39,7 @@ BASE = "http://localhost:8001/v1"
 NOREASON = "gemma4-12b-gguf-noreasoning"
 REASON = "gemma4-12b-gguf"
 
-SYSTEM = open("system_prompt.txt").read().strip() + f"\n\nToday is {date.today().strftime('%A, %B %d, %Y')}."
+SYSTEM = open(f"{_root}/system_prompt.txt").read().strip() + f"\n\nToday is {date.today().strftime('%A, %B %d, %Y')}."
 
 # (category, question, [acceptable answer substrings], [wrong-answer substrings])
 STANDARD_QUESTIONS = [
@@ -137,7 +148,7 @@ def main():
     for label, qs in (("standard", STANDARD_QUESTIONS), ("hard", HARD_QUESTIONS)):
         for model in (NOREASON, REASON):
             rows += run_model(model, qs, label, warmed)
-    with open("reasoning_ab_results.json", "w") as f:
+    with open(RESULTS / "reasoning_ab_results.json", "w") as f:
         json.dump(rows, f, indent=2)
 
     def agg(rs):

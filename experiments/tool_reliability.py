@@ -18,6 +18,17 @@ Categories (expected behavior):
 Usage:
   python tool_reliability.py [--runs 3] [--categories confident,multi]
 """
+# --- experiments bootstrap: repo root for core imports (tools/stt), data dirs ---
+import sys as _sys, pathlib as _pl
+_root = str(_pl.Path(__file__).resolve().parents[1])   # voice-assistant/
+_here = _pl.Path(__file__).resolve().parent            # experiments/
+if _root not in _sys.path:
+    _sys.path.insert(0, _root)
+DATA = _here / "data"
+RESULTS = _here / "results"
+PROMPT_VERSIONS = _here / "prompt_versions"
+# --- end bootstrap ---
+
 import argparse
 import datetime
 import json
@@ -28,7 +39,7 @@ import tools
 
 BASE = "http://localhost:8001/v1/chat/completions"
 MODEL = "gemma4-12b-gguf"
-PROMPT_FILE = "system_prompt.txt"
+PROMPT_FILE = f"{_root}/system_prompt.txt"
 MAX_TOOL_TURNS = 5
 
 # (question, category)
@@ -183,7 +194,7 @@ def main():
 
     json.dump({"runs": args.runs, "categories": args.categories,
                "models": {m: all_results[m] for m in models}},
-              open("tool_reliability_results.json", "w"), indent=2)
+              open(RESULTS / "tool_reliability_results.json", "w"), indent=2)
     print("\nsaved -> tool_reliability_results.json")
 
 

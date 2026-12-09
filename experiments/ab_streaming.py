@@ -11,6 +11,17 @@ identical.
 
 Usage: .venv/bin/python ab_streaming.py [--voice af_heart] [--no-play]
 """
+# --- experiments bootstrap: repo root for core imports (tools/stt), data dirs ---
+import sys as _sys, pathlib as _pl
+_root = str(_pl.Path(__file__).resolve().parents[1])   # voice-assistant/
+_here = _pl.Path(__file__).resolve().parent            # experiments/
+if _root not in _sys.path:
+    _sys.path.insert(0, _root)
+DATA = _here / "data"
+RESULTS = _here / "results"
+PROMPT_VERSIONS = _here / "prompt_versions"
+# --- end bootstrap ---
+
 import argparse
 import os
 import time
@@ -22,7 +33,7 @@ from scipy.io import wavfile
 warnings.filterwarnings("ignore")
 
 REPO_ID = "hexgrad/Kokoro-82M"
-OUT = "ab_streaming"
+OUT = str(DATA / "ab_streaming")
 
 TEXTS = {
     "eggs": (

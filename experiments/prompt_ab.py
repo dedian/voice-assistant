@@ -18,6 +18,17 @@ Usage:
   python prompt_ab.py [prompt_a] [prompt_b] [--runs 3]
 Defaults: system_prompt_v9.txt vs system_prompt_v10.txt
 """
+# --- experiments bootstrap: repo root for core imports (tools/stt), data dirs ---
+import sys as _sys, pathlib as _pl
+_root = str(_pl.Path(__file__).resolve().parents[1])   # voice-assistant/
+_here = _pl.Path(__file__).resolve().parent            # experiments/
+if _root not in _sys.path:
+    _sys.path.insert(0, _root)
+DATA = _here / "data"
+RESULTS = _here / "results"
+PROMPT_VERSIONS = _here / "prompt_versions"
+# --- end bootstrap ---
+
 import argparse
 import datetime
 import json
@@ -123,8 +134,8 @@ def rate(items, key):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("prompt_a", nargs="?", default="system_prompt_v9.txt")
-    ap.add_argument("prompt_b", nargs="?", default="system_prompt_v10.txt")
+    ap.add_argument("prompt_a", nargs="?", default=str(PROMPT_VERSIONS / "system_prompt_v9.txt"))
+    ap.add_argument("prompt_b", nargs="?", default=str(PROMPT_VERSIONS / "system_prompt_v10.txt"))
     ap.add_argument("--runs", type=int, default=3)
     args = ap.parse_args()
 
@@ -175,7 +186,7 @@ def main():
                "A": args.prompt_a, "B": args.prompt_b,
                "res_a": {k: v for k, v in res_a.items()},
                "res_b": {k: v for k, v in res_b.items()}},
-              open("prompt_ab_results.json", "w"), indent=2)
+              open(RESULTS / "prompt_ab_results.json", "w"), indent=2)
     print("\nsaved -> prompt_ab_results.json")
 
 

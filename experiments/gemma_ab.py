@@ -13,6 +13,17 @@ Per model we measure:
 
 Usage:  .venv/bin/python gemma_ab.py
 """
+# --- experiments bootstrap: repo root for core imports (tools/stt), data dirs ---
+import sys as _sys, pathlib as _pl
+_root = str(_pl.Path(__file__).resolve().parents[1])   # voice-assistant/
+_here = _pl.Path(__file__).resolve().parent            # experiments/
+if _root not in _sys.path:
+    _sys.path.insert(0, _root)
+DATA = _here / "data"
+RESULTS = _here / "results"
+PROMPT_VERSIONS = _here / "prompt_versions"
+# --- end bootstrap ---
+
 import json
 import statistics
 import time
@@ -29,7 +40,7 @@ BASE = "http://localhost:8001/v1"
 SYSTEM_FACTS = ("Answer the question directly and concisely, in one or two "
                 "sentences. No lists, no markdown, no preamble.")
 # Real voice prompt for the wobble set (matches wobble_ab.py).
-SYSTEM_WOBBLE = (open("system_prompt.txt").read().strip()
+SYSTEM_WOBBLE = (open(f"{_root}/system_prompt.txt").read().strip()
                  + f"\n\nToday is {date.today().strftime('%A, %B %d, %Y')}.")
 
 # Both from the same family, both with thinking off. The 12b's -gguf entry
@@ -123,7 +134,7 @@ def main():
                             "hedges": hedge, "words": len(ans.split()),
                             "ttft": ttft, "total": total, "ntok": ntok})
 
-    with open("gemma_ab_results.json", "w") as f:
+    with open(RESULTS / "gemma_ab_results.json", "w") as f:
         json.dump(results, f, indent=2)
 
     def acc(label, tier):
