@@ -83,6 +83,11 @@ def _local_tz():
         return "UTC"
 
 
+def _searx_search(params):
+    r = requests.get(f"{SEARXNG_URL}/search", params=params, timeout=15)
+    return r.json()
+
+
 @tool(
     "web_search",
     "Search the web. Use this for current events, recent news, or any fact you're not confident about or that may have changed. Returns the top results with titles and short snippets. For 'recent'/'latest'/'this week'/'this month' questions, set time_range so the results are fresh.",
@@ -112,10 +117,19 @@ def web_search(query="", time_range=""):
         return {"query": q, "results": []}
     params = {"q": q, "format": "json"}
     tr = (time_range or "").strip().lower()
-    if tr in ("day", "week", "month", "year"):
+    use_tr = tr in ("day", "week", "month", "year")
+    if use_tr:
         params["time_range"] = tr
-    r = requests.get(f"{SEARXNG_URL}/search", params=params, timeout=15)
-    data = r.json()
+    data = _searx_search(params)
+    # SearXNG's time_range is a recency filter (results published in the past
+    # N days). It works for generic queries but can zero out specific or
+    # long-tail ones — e.g. a query with an explicit date like "December 12
+    # 2026" conflicts with the past-week filter and returns nothing. If the
+    # filtered search came back empty, retry without it so we still hand the
+    # model results instead of an empty list.
+    if use_tr and not data.get("results"):
+        params.pop("time_range")
+        data = _searx_search(params)
     top = data.get("results", [])[:SEARCH_MAX_RESULTS]
     return {
         "query": q,
