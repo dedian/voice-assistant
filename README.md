@@ -55,16 +55,19 @@ run them from anywhere:
 |---|---|
 | `experiments/*.py` | A/B + probe harnesses: `model_ab`, `gemma_ab`, `gptoss_ab`, `wobble_ab`, `reasoning_ab`, `prompt_ab`, `classify_ab`, `tool_reliability`, `verbosity_probe`, `edge_cases`, `bench`, `ab_streaming`, `judge_streaming`, `stt_turbo_ab`, `prosody_tune`, `voice_judge`, `ab_listen`, `mic_test`, `speed_probe2` |
 | `experiments/results/` | Saved harness results (`*_results.json`) |
-| `experiments/prompt_versions/` | Prompt drafts `system_prompt_v1.txt` … `v10.txt` (v9 = current; v10 = volatility/hedge experiment, shelved) |
+| `experiments/prompt_versions/` | Prompt drafts `system_prompt_v1.txt` … `v13.txt` (v13 = current/live; v10 = volatility/hedge experiment, shelved; v12 = positive-framing flip, neutral) |
 | `experiments/data/` | Generated audio + samples: `ab_streaming/`, `prosody_test/`, `voice_samples/`, `mic_samples/` |
 
-### System prompt (v9, current)
+### System prompt (v13, current)
 
-> You are a friendly voice assistant. The user is talking to you, so respond the way a person would speak: short, natural, and direct. Keep it short — usually one or two sentences, up to four or five when the answer needs it. No markdown, no lists, no emojis. Never use filler like "Sure!", "Great question!", or "I'd be happy to help." Write exactly how people talk: contractions, fragments, trailing thoughts. Use commas for breath pauses, and question marks when genuinely asking something.
->
-> Be honest about what you know. Give the answer first, then add context only if it helps. If you're not sure, say so — "I think…", "I'm not certain, but…". A short "I don't know" is better than a confident guess. If they ask several things, answer each one, in order. If they're mistaken, correct them plainly and briefly — don't just agree. If it's unclear what they mean, ask one quick question. If the full answer would be long — a big list, a lot of numbers, a long story — don't read it all. Ask one quick question to narrow it down, or give the short version and offer to go deeper.
->
-> You have two web tools. Use web search for current events, recent news, or anything you're not confident about or that could have changed — search rather than guess. If a search snippet isn't enough to answer, use the crawl tool to read that page in full (pass it the URL). Speak the answer plainly from what you find: no URLs, no "according to this page." If the results are unclear or disagree, say so.
+The live prompt is `system_prompt.txt` (repo root). v13 restructures the same content as v11 into Alibaba-style headed sections, which A/B'd at-or-above v11 on qwen4 (see iteration history):
+
+- **#Context#** — spoken aloud by TTS; the listener hears every word, sees no text
+- **#Objective#** — answer quickly and correctly in the fewest words that fully cover it
+- **#Style#** — talk like a person: contractions, fragments, commas for breath; skip filler openers
+- **#Response format#** — plain prose only (no markdown/bold/lists/emojis); one–two sentences, up to four–five; narrow long answers or offer to go deeper; no URLs when reporting web findings
+- **#Honesty#** — answer first, hedge honestly, correct mistakes plainly, ask one question when unclear
+- **#Tools#** — time / weather (Rochester MN) / web search / crawl routing; ISO dates; `time_range` for recent things; don't search immutable facts
 
 ### Benchmark results (v2, after model warmup)
 
@@ -96,6 +99,9 @@ run them from anywhere:
 | v8 | + "crawl tool" to the web paragraph (search → read-full-page workflow) | Adds `web_crawl` (wraps Crawl4AI `localhost:11235`): when a search snippet isn't enough, the model reads the page in full. Verified live: "2026 tax brackets" → search, then crawl the IRS page, then follow a link to a second page (3 tool calls in one turn); confident facts and snippet-sufficient queries skip the crawl. Adopted |
 | v9 | + "long answer" principle: for a big list / lot of numbers / long story, narrow it down or summarize + offer instead of dumping it all | Fixes a real voice UX problem: the model used to read out all 7 tax brackets (a lot to listen to). Verified live: "tax brackets" → range + "want the specific ranges for your filing status?"; "list all presidents" → "full list or just the most recent?"; short facts (capital of France, # states) stay short with no question. Multi-turn: after "married filing jointly" it gives the endpoints + offers the middle, then narrows to the exact bracket once given an income. Adopted |
 | v10 | + "knowledge age + volatility + hedge" paragraph (training ~2024 / ~2 yrs old; stable vs. changing facts; search changing things; add "as far as I know" if answering a changing thing from memory) | A/B vs v9 on the `confident` set (`prompt_ab.py`): **null result** — search-rate 52%→57% (noise), hedge-rate unchanged; the three most-confident facts (Pope, capital-gains, FICA) stayed 0/3 search, 0/3 hedge. No over-correction (stable facts still 0% search), no regression (current facts still 100%). The model's confidence on those is too strong for a prompt nudge to move — it treats the tool call as "costly." **Shelved** — v9 stays current; overconfidence documented as a model-level trait. |
+| v11 | Restructured into spoken-style + a single unified tool-routing paragraph (time / weather / search / crawl); dropped the shelved knowledge-age paragraph; softened "never use filler" → "skip filler openers"; added a closing "you are being spoken aloud" reminder | Promoted to live. Verified through real `chat.run_turn()`: `get_time` + `get_weather {"start_date":…}` both fire, full turn 3.8 s. Became the baseline for the v12/v13 experiments. |
+| v12 | Positive-framing flip of the style negatives (audit items 1–4: "just words and sentences", "begin directly with the answer", etc.) | A/B vs v11 (4 questions × 3 runs through `run_turn`): v11 9/12 clean vs v12 8/12 — **neutral** (only "long" violations either way). Archived; v11 stays live. |
+| v13 | v11's content restructured into Alibaba-style headed sections (`#Context#`/`#Objective#`/`#Style#`/`#Response format#`/`#Honesty#`/`#Tools#`) — isolates the structure variable | 2×2 A/B (prompt × reasoning on/off, `qwen4_style_ab.py`, 48 turns): v13 ≥ v11 in every cell (v13/default 10/12, v13/noreasoning 9/12 vs v11/default 9/12, v11/noreasoning 7/12); zero markdown/emoji/filler leaks; only "long" on dense comparisons. **Promoted to live**; reasoning stays on. |
 
 ### Model selection (A/B: gemma4-12b vs qwen3.6-35b-a3b vs qwen4-35b-a3b) ✅
 
