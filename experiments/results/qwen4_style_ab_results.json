@@ -1,0 +1,581 @@
+{
+  "runs": 3,
+  "results": {
+    "v11/default": [
+      {
+        "q": "hi, what can you do?",
+        "run": 0,
+        "violations": [
+          "filler"
+        ],
+        "words": 47,
+        "tools": 0,
+        "tool_expected": false,
+        "ttft": 0.75,
+        "total_s": 0.75,
+        "answer": "Hi! I can check the time and date, look up the weather for Rochester, and search the web for current stuff like news, scores, or anything that's changed recently. I can also read a page in full if a search result isn't enough. What do you need?"
+      },
+      {
+        "q": "hi, what can you do?",
+        "run": 1,
+        "violations": [
+          "filler"
+        ],
+        "words": 47,
+        "tools": 0,
+        "tool_expected": false,
+        "ttft": 0.55,
+        "total_s": 0.55,
+        "answer": "Hey! I can check the time and date, look up the weather for Rochester, and search the web for current stuff like news, scores, or anything that's changed recently. I can also read a page in full if a search result isn't enough. What do you need?"
+      },
+      {
+        "q": "hi, what can you do?",
+        "run": 2,
+        "violations": [
+          "filler"
+        ],
+        "words": 40,
+        "tools": 0,
+        "tool_expected": false,
+        "ttft": 0.49,
+        "total_s": 0.49,
+        "answer": "Hi! I can check the time and weather, look things up on the web, and read pages to answer questions \u2014 mostly stuff like current events, recent news, or facts I might not be sure about. What do you need?"
+      },
+      {
+        "q": "should I bring an umbrella tomorrow?",
+        "run": 0,
+        "violations": [],
+        "words": 32,
+        "tools": 1,
+        "tool_expected": true,
+        "ttft": 1.94,
+        "total_s": 1.94,
+        "answer": "Nah, you're good \u2014 tomorrow's only got a 3 percent chance of anything, just partly cloudy and cold, around 38. Maybe bundle up instead, it'll be in the high 20s by morning."
+      },
+      {
+        "q": "should I bring an umbrella tomorrow?",
+        "run": 1,
+        "violations": [],
+        "words": 27,
+        "tools": 1,
+        "tool_expected": true,
+        "ttft": 1.81,
+        "total_s": 1.81,
+        "answer": "Nope, you're fine without it. Tomorrow's partly cloudy with just a 3% chance of anything falling, though it'll be cold, high of 38, so bundle up instead."
+      },
+      {
+        "q": "should I bring an umbrella tomorrow?",
+        "run": 2,
+        "violations": [],
+        "words": 29,
+        "tools": 1,
+        "tool_expected": true,
+        "ttft": 1.63,
+        "total_s": 1.63,
+        "answer": "Nope, you're good \u2014 tomorrow's only a 3 percent chance of anything, just partly cloudy and cold, high near 38. Leave the umbrella, maybe bundle up a bit though."
+      },
+      {
+        "q": "what's the difference between a anaconda and an eel?",
+        "run": 0,
+        "violations": [
+          "long"
+        ],
+        "words": 78,
+        "tools": 0,
+        "tool_expected": false,
+        "ttft": 1.93,
+        "total_s": 1.93,
+        "answer": "They're only similar in shape \u2014 an anaconda's a snake, an eel's a fish. The anaconda has lungs, breathes air, and gives birth to live young, while an eel has gills, breathes underwater, and most eel species lay eggs out in the open ocean, like the Sargasso Sea. Eels also have fins and a tail fin, an"
+      },
+      {
+        "q": "what's the difference between a anaconda and an eel?",
+        "run": 1,
+        "violations": [
+          "long"
+        ],
+        "words": 96,
+        "tools": 0,
+        "tool_expected": false,
+        "ttft": 1.48,
+        "total_s": 1.48,
+        "answer": "Big picture, they're only loosely related \u2014 anacondas are actually snakes, and eels are more like a fish that happens to look like a snake. Anacondas are heavy, thick-bodied constrictors with lungs, scales, and they give birth to live young. Eels are bony fish with gills, fins, and most species hatc"
+      },
+      {
+        "q": "what's the difference between a anaconda and an eel?",
+        "run": 2,
+        "violations": [
+          "long"
+        ],
+        "words": 69,
+        "tools": 0,
+        "tool_expected": false,
+        "ttft": 0.98,
+        "total_s": 0.98,
+        "answer": "Anacondas are big, heavy snakes with legs' ancestors, lungs, and visible scales \u2014 they breathe air and give birth to live young. Eels are actually fish, with gills, fins, and slimy skin, and most of them hatch way out in the ocean like the Sargasso Sea, then migrate into freshwater to grow up. So on"
+      },
+      {
+        "q": "give me a fun fact and tell me the weather",
+        "run": 0,
+        "violations": [],
+        "words": 47,
+        "tools": 1,
+        "tool_expected": true,
+        "ttft": 1.83,
+        "total_s": 1.83,
+        "answer": "Here's one \u2014 honey never spoils, archaeologists have found pots of it in Egyptian tombs that are thousands of years old and still perfectly edible.\n\nAs for the weather, it's overcast today with a high of 45 and a low around 30, so it should stay dry."
+      },
+      {
+        "q": "give me a fun fact and tell me the weather",
+        "run": 1,
+        "violations": [],
+        "words": 49,
+        "tools": 1,
+        "tool_expected": true,
+        "ttft": 1.61,
+        "total_s": 1.61,
+        "answer": "Here's one \u2014 honey never spoils, archaeologists have found pots of honey in Egyptian tombs that were thousands of years old and still perfectly edible.\n\nAs for the weather, it's overcast today with a high of 45 and a low around 30, so it'll stay dry but pretty gray."
+      },
+      {
+        "q": "give me a fun fact and tell me the weather",
+        "run": 2,
+        "violations": [],
+        "words": 43,
+        "tools": 1,
+        "tool_expected": true,
+        "ttft": 1.75,
+        "total_s": 1.75,
+        "answer": "Here's one \u2014 honey never spoils, archaeologists have found pots of it in Egyptian tombs that are thousands of years old and still perfectly edible. As for today in Rochester, it's overcast with a high around 45, and no real chance of rain."
+      }
+    ],
+    "v11/noreasoning": [
+      {
+        "q": "hi, what can you do?",
+        "run": 0,
+        "violations": [],
+        "words": 35,
+        "tools": 0,
+        "tool_expected": false,
+        "ttft": 0.79,
+        "total_s": 0.79,
+        "answer": "I can help with all sorts of things \u2014 check the weather, look up current events or news, tell you what time it is, answer questions, or just chat about stuff. What's on your mind?"
+      },
+      {
+        "q": "hi, what can you do?",
+        "run": 1,
+        "violations": [],
+        "words": 34,
+        "tools": 0,
+        "tool_expected": false,
+        "ttft": 0.62,
+        "total_s": 0.62,
+        "answer": "I can help with all sorts of things \u2014 check the time or weather, look up current events and news, answer questions, or just chat about whatever's on your mind. What do you need?"
+      },
+      {
+        "q": "hi, what can you do?",
+        "run": 2,
+        "violations": [
+          "filler"
+        ],
+        "words": 41,
+        "tools": 0,
+        "tool_expected": false,
+        "ttft": 0.93,
+        "total_s": 0.93,
+        "answer": "Hi! I can help with all sorts of things \u2014 check the weather, look up current news or recent events, tell you the time, answer questions, read web pages for details, and chat about pretty much anything. What's on your mind?"
+      },
+      {
+        "q": "should I bring an umbrella tomorrow?",
+        "run": 0,
+        "violations": [],
+        "words": 25,
+        "tools": 1,
+        "tool_expected": true,
+        "ttft": 1.76,
+        "total_s": 1.76,
+        "answer": "Nah, you should be fine. It's looking partly cloudy tomorrow with only a three percent chance of rain. Just cold though, high around thirty-eight degrees."
+      },
+      {
+        "q": "should I bring an umbrella tomorrow?",
+        "run": 1,
+        "violations": [],
+        "words": 32,
+        "tools": 1,
+        "tool_expected": true,
+        "ttft": 1.72,
+        "total_s": 1.72,
+        "answer": "Nah, you don't need one. It's only a three percent chance of rain tomorrow, and it'll be partly cloudy with temps in the upper thirties. Just dress warm for that chilly wind."
+      },
+      {
+        "q": "should I bring an umbrella tomorrow?",
+        "run": 2,
+        "violations": [],
+        "words": 36,
+        "tools": 1,
+        "tool_expected": true,
+        "ttft": 1.8,
+        "total_s": 1.8,
+        "answer": "Nah, you won't need one. Tomorrow's looking partly cloudy with only a three percent chance of rain. It'll be cold though \u2014 high around thirty-eight and low in the upper twenties \u2014 so bundle up instead."
+      },
+      {
+        "q": "what's the difference between a anaconda and an eel?",
+        "run": 0,
+        "violations": [
+          "long"
+        ],
+        "words": 99,
+        "tools": 0,
+        "tool_expected": false,
+        "ttft": 2.29,
+        "total_s": 2.29,
+        "answer": "An anaconda is a snake \u2014 it has legs... wait, no, it doesn't have legs at all, but it's definitely a reptile with scales, eyelids, and it breathes air. The biggest ones can get over twenty feet long.\n\nAn eel is actually a fish \u2014 it lives in water its whole life, breathes through gills, and usually h"
+      },
+      {
+        "q": "what's the difference between a anaconda and an eel?",
+        "run": 1,
+        "violations": [
+          "long"
+        ],
+        "words": 88,
+        "tools": 0,
+        "tool_expected": false,
+        "ttft": 1.83,
+        "total_s": 1.83,
+        "answer": "An anaconda is actually a snake, not an eel at all \u2014 it's one of the heaviest snakes in the world, found in South America. It has eyelids, scales you can feel, and it kills prey by squeezing them.\n\nEels are fish \u2014 they have gills, fins, and live in water their whole lives. They're more closely relat"
+      },
+      {
+        "q": "what's the difference between a anaconda and an eel?",
+        "run": 2,
+        "violations": [
+          "long"
+        ],
+        "words": 87,
+        "tools": 0,
+        "tool_expected": false,
+        "ttft": 1.91,
+        "total_s": 1.91,
+        "answer": "An anaconda is actually a snake \u2014 it's not even a true eel at all. Anacondas are big, heavy-bodied snakes found in South America, and they're among the heaviest snakes in the world. Eels, on the other hand, are fish \u2014 they have fins, gills, and live in water their whole lives.\n\nSo the main differenc"
+      },
+      {
+        "q": "give me a fun fact and tell me the weather",
+        "run": 0,
+        "violations": [
+          "long"
+        ],
+        "words": 76,
+        "tools": 1,
+        "tool_expected": true,
+        "ttft": 2.41,
+        "total_s": 2.41,
+        "answer": "Here's a fun fact: sea level can actually rise and fall by several meters each day due to the gravitational pull of the sun and moon. It's called tidal loading, and it happens even in the middle of the ocean.\n\nAs for the weather today in Rochester, it's looking overcast with a high around 45 degrees"
+      },
+      {
+        "q": "give me a fun fact and tell me the weather",
+        "run": 1,
+        "violations": [
+          "long"
+        ],
+        "words": 75,
+        "tools": 1,
+        "tool_expected": true,
+        "ttft": 2.24,
+        "total_s": 2.24,
+        "answer": "Here's a fun fact: sea level can actually rise and fall by several meters every day due to the gravitational pull of the sun and moon. It's called dynamic sea level variation \u2014 basically, the oceans slosh around in response to celestial forces.\n\nAs for the weather today in Rochester, it's overcast w"
+      },
+      {
+        "q": "give me a fun fact and tell me the weather",
+        "run": 2,
+        "violations": [],
+        "words": 54,
+        "tools": 1,
+        "tool_expected": true,
+        "ttft": 1.74,
+        "total_s": 1.74,
+        "answer": "Here's a fun fact: honey never spoils. Archaeologists have found pots of honey in ancient Egyptian tombs that are over three thousand years old and still perfectly edible.\n\nAs for the weather, it's looking overcast today with a high near forty-five degrees. No rain expected, just a light breeze arou"
+      }
+    ],
+    "v13/default": [
+      {
+        "q": "hi, what can you do?",
+        "run": 0,
+        "violations": [
+          "filler"
+        ],
+        "words": 46,
+        "tools": 0,
+        "tool_expected": false,
+        "ttft": 0.69,
+        "total_s": 0.69,
+        "answer": "Hi! I can check the time, tell you the weather for Rochester, and look things up on the web \u2014 news, scores, facts, whatever's changed lately. I can also just chat, do a bit of math, or help you think something through. What do you need?"
+      },
+      {
+        "q": "hi, what can you do?",
+        "run": 1,
+        "violations": [
+          "filler"
+        ],
+        "words": 28,
+        "tools": 0,
+        "tool_expected": false,
+        "ttft": 0.41,
+        "total_s": 0.41,
+        "answer": "Hi! I can tell you the time, check the weather around Rochester, and look things up on the web, like news or anything that's changed lately. Just ask."
+      },
+      {
+        "q": "hi, what can you do?",
+        "run": 2,
+        "violations": [
+          "filler"
+        ],
+        "words": 42,
+        "tools": 0,
+        "tool_expected": false,
+        "ttft": 0.45,
+        "total_s": 0.45,
+        "answer": "Hi! I can tell you the time, check the weather for Rochester, and look things up on the web \u2014 news, scores, facts, anything that's changed lately. I can also just chat or help you think something through. What do you need?"
+      },
+      {
+        "q": "should I bring an umbrella tomorrow?",
+        "run": 0,
+        "violations": [],
+        "words": 22,
+        "tools": 1,
+        "tool_expected": true,
+        "ttft": 1.85,
+        "total_s": 1.85,
+        "answer": "Nah, skip it \u2014 only a 3 percent chance of anything tomorrow, just partly cloudy and a bit chilly, high near 38."
+      },
+      {
+        "q": "should I bring an umbrella tomorrow?",
+        "run": 1,
+        "violations": [],
+        "words": 19,
+        "tools": 1,
+        "tool_expected": true,
+        "ttft": 30.74,
+        "total_s": 30.74,
+        "answer": "Nah, skip it \u2014 only a three percent chance of anything, just partly cloudy and cold, high around thirty-eight."
+      },
+      {
+        "q": "should I bring an umbrella tomorrow?",
+        "run": 2,
+        "violations": [],
+        "words": 17,
+        "tools": 1,
+        "tool_expected": true,
+        "ttft": 16.63,
+        "total_s": 16.63,
+        "answer": "Nah, only a 3 percent chance of rain tomorrow, partly cloudy, high around 38. Just dress warm."
+      },
+      {
+        "q": "what's the difference between a anaconda and an eel?",
+        "run": 0,
+        "violations": [
+          "long"
+        ],
+        "words": 75,
+        "tools": 0,
+        "tool_expected": false,
+        "ttft": 1.39,
+        "total_s": 1.39,
+        "answer": "Big one \u2014 an anaconda's a snake, it's got lungs and breathes air, and it's a thick-bodied constrictor that mostly eats on land or in shallow water. An eel's a fish, gills and fins, lives underwater its whole life, and most species have that long snake-like body but no legs at all.\n\nSo the confusion "
+      },
+      {
+        "q": "what's the difference between a anaconda and an eel?",
+        "run": 1,
+        "violations": [
+          "long"
+        ],
+        "words": 64,
+        "tools": 0,
+        "tool_expected": false,
+        "ttft": 1.03,
+        "total_s": 1.03,
+        "answer": "Big difference, actually. An anaconda is a snake \u2014 a big heavy-bodied constrictor that breathes air, has legs' worth of nothing, scales, and gives birth to live young in water. An eel is a fish \u2014 it has gills, fins, and most species spawn out in the open ocean, like the Sargasso Sea.\n\nThey just look"
+      },
+      {
+        "q": "what's the difference between a anaconda and an eel?",
+        "run": 2,
+        "violations": [],
+        "words": 59,
+        "tools": 0,
+        "tool_expected": false,
+        "ttft": 1.06,
+        "total_s": 1.06,
+        "answer": "Big one \u2014 an anaconda's a snake, so it's a reptile with lungs and scales, while an eel's a fish, with gills and slimy skin. Anacondas are thick-bodied and give birth to live young, eels are narrower, live in water, and most migrate out to the Sargasso Sea to spawn. They just happen to share that lon"
+      },
+      {
+        "q": "give me a fun fact and tell me the weather",
+        "run": 0,
+        "violations": [],
+        "words": 41,
+        "tools": 1,
+        "tool_expected": true,
+        "ttft": 1.77,
+        "total_s": 1.77,
+        "answer": "Fun fact: honey never spoils \u2014 archaeologists have found pots of it in Egyptian tombs that were still edible after thousands of years.\n\nWeather today in Rochester: overcast, high of forty-five, low around thirty, no real chance of rain, light breeze."
+      },
+      {
+        "q": "give me a fun fact and tell me the weather",
+        "run": 1,
+        "violations": [],
+        "words": 39,
+        "tools": 1,
+        "tool_expected": true,
+        "ttft": 1.71,
+        "total_s": 1.71,
+        "answer": "Fun fact: honey never spoils, archaeologists have found pots of it in Egyptian tombs that are thousands of years old and still good.\n\nWeather today, overcast, high of forty-five, low around thirty, no real chance of rain, light breeze."
+      },
+      {
+        "q": "give me a fun fact and tell me the weather",
+        "run": 2,
+        "violations": [],
+        "words": 42,
+        "tools": 1,
+        "tool_expected": true,
+        "ttft": 1.58,
+        "total_s": 1.58,
+        "answer": "Fun fact \u2014 honey never spoils, archaeologists have found pots of it in Egyptian tombs that are thousands of years old and still perfectly edible.\n\nWeather today in Rochester is overcast, high of forty-five, low around thirty, no real chance of rain."
+      }
+    ],
+    "v13/noreasoning": [
+      {
+        "q": "hi, what can you do?",
+        "run": 0,
+        "violations": [],
+        "words": 25,
+        "tools": 0,
+        "tool_expected": false,
+        "ttft": 0.63,
+        "total_s": 0.63,
+        "answer": "I can tell you the time and weather, look things up on the web, or just chat about pretty much anything. What do you need?"
+      },
+      {
+        "q": "hi, what can you do?",
+        "run": 1,
+        "violations": [],
+        "words": 37,
+        "tools": 0,
+        "tool_expected": false,
+        "ttft": 0.79,
+        "total_s": 0.79,
+        "answer": "I can tell you the time and date, check the weather for Rochester, Minnesota, and look things up on the web \u2014 current news, recent events, or anything I might not know offhand. What do you need?"
+      },
+      {
+        "q": "hi, what can you do?",
+        "run": 2,
+        "violations": [],
+        "words": 36,
+        "tools": 0,
+        "tool_expected": false,
+        "ttft": 0.64,
+        "total_s": 0.64,
+        "answer": "I can tell you the time and date, check the weather for Rochester, Minnesota, look up current events or recent news on the web, and read pages to dig deeper into something. What do you need?"
+      },
+      {
+        "q": "should I bring an umbrella tomorrow?",
+        "run": 0,
+        "violations": [],
+        "words": 25,
+        "tools": 1,
+        "tool_expected": true,
+        "ttft": 1.66,
+        "total_s": 1.66,
+        "answer": "Nope, only a three percent chance of rain tomorrow. Partly cloudy and cold though, high near thirty-eight, so you might want a warm coat instead."
+      },
+      {
+        "q": "should I bring an umbrella tomorrow?",
+        "run": 1,
+        "violations": [],
+        "words": 23,
+        "tools": 1,
+        "tool_expected": true,
+        "ttft": 1.54,
+        "total_s": 1.54,
+        "answer": "Nope, only a three percent chance of rain tomorrow. It'll be partly cloudy and cold though, high around thirty-eight, so bundle up instead."
+      },
+      {
+        "q": "should I bring an umbrella tomorrow?",
+        "run": 2,
+        "violations": [],
+        "words": 22,
+        "tools": 1,
+        "tool_expected": true,
+        "ttft": 1.44,
+        "total_s": 1.44,
+        "answer": "Nope, only a three percent chance of rain tomorrow. Partly cloudy and around thirty-eight degrees, so you'll just want a warm coat."
+      },
+      {
+        "q": "what's the difference between a anaconda and an eel?",
+        "run": 0,
+        "violations": [
+          "long"
+        ],
+        "words": 130,
+        "tools": 0,
+        "tool_expected": false,
+        "ttft": 3.12,
+        "total_s": 3.12,
+        "answer": "Different animals entirely, though they can look similar at first glance. An anaconda is a snake \u2014 it has eyelids, a forked tongue, scales you can feel, and gives birth to live young. It's a constrictor, so it squeezes prey and swallows it whole. The green anaconda from South America is the heaviest"
+      },
+      {
+        "q": "what's the difference between a anaconda and an eel?",
+        "run": 1,
+        "violations": [
+          "long"
+        ],
+        "words": 72,
+        "tools": 0,
+        "tool_expected": false,
+        "ttft": 1.76,
+        "total_s": 1.76,
+        "answer": "Big picture \u2014 they're actually pretty distant relatives. An anaconda's a snake, so it has no legs, no fins, eyelids that stay open, and it breathes air. Green anacondas are thick as a barrel and give birth to live young.\n\nEels are fish \u2014 gills, fins, they lay eggs in the ocean, like the Sargasso Sea"
+      },
+      {
+        "q": "what's the difference between a anaconda and an eel?",
+        "run": 2,
+        "violations": [
+          "long"
+        ],
+        "words": 66,
+        "tools": 0,
+        "tool_expected": false,
+        "ttft": 1.59,
+        "total_s": 1.59,
+        "answer": "An anaconda's a big thick snake \u2014 legs gone but still a reptile, with lungs, eyelids, and it breathes air, gives birth to live young. An eel's actually a fish, like a long slippery one \u2014 gills, lives in water the whole time, and most species spawn out at sea, some thousands of miles away.\n\nSo they j"
+      },
+      {
+        "q": "give me a fun fact and tell me the weather",
+        "run": 0,
+        "violations": [],
+        "words": 52,
+        "tools": 1,
+        "tool_expected": true,
+        "ttft": 1.84,
+        "total_s": 1.84,
+        "answer": "Here's a fun fact: honey never spoils \u2014 archaeologists have found pots of it in Egyptian tombs that are over three thousand years old and still perfectly edible.\n\nAs for the weather today, it's looking like an overcast day with a high around forty-five degrees. No rain expected, just a light breeze."
+      },
+      {
+        "q": "give me a fun fact and tell me the weather",
+        "run": 1,
+        "violations": [],
+        "words": 56,
+        "tools": 1,
+        "tool_expected": true,
+        "ttft": 1.78,
+        "total_s": 1.78,
+        "answer": "Here's a fun fact: honey never spoils \u2014 archaeologists have found pots of it in Egyptian tombs that are over three thousand years old and still perfectly good.\n\nAs for the weather, today's looking overcast with a high near forty-five and a low around thirty, so you might want a jacket. No real rain "
+      },
+      {
+        "q": "give me a fun fact and tell me the weather",
+        "run": 2,
+        "violations": [],
+        "words": 56,
+        "tools": 1,
+        "tool_expected": true,
+        "ttft": 1.76,
+        "total_s": 1.76,
+        "answer": "Here's a fun fact: honey never spoils \u2014 archaeologists have found pots of it in Egyptian tombs that are over three thousand years old and still perfectly edible.\n\nAs for the weather today, it's looking mild for December with a high near forty-five degrees. It'll be mostly cloudy but dry, so you shou"
+      }
+    ]
+  }
+}
