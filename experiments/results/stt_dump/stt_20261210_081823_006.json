@@ -1,0 +1,10 @@
+{
+  "wav": "stt_20261210_081823_006.wav",
+  "sample_rate": 16000,
+  "num_samples": 54272,
+  "duration_s": 3.392,
+  "peak": 0.85,
+  "rms": 0.07024,
+  "stt_elapsed_s": 0.157,
+  "transcript": "Could you explain quantum mechanics?"
+}

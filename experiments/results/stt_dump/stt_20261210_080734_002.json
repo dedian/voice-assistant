@@ -1,0 +1,10 @@
+{
+  "wav": "stt_20261210_080734_002.wav",
+  "sample_rate": 16000,
+  "num_samples": 40960,
+  "duration_s": 2.56,
+  "peak": 0.85,
+  "rms": 0.05239,
+  "stt_elapsed_s": 0.178,
+  "transcript": "What's the weather for the next week?"
+}

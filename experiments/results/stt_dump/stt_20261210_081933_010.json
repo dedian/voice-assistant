@@ -1,0 +1,10 @@
+{
+  "wav": "stt_20261210_081933_010.wav",
+  "sample_rate": 16000,
+  "num_samples": 25280,
+  "duration_s": 1.58,
+  "peak": 0.85,
+  "rms": 0.05043,
+  "stt_elapsed_s": 0.448,
+  "transcript": "The user wants me to act as a speech-to-text engine.\nThe input provided is \"\u67e5\u5230\u662f\".\nI need to transcribe this verbatim and output only the transcription.\n\nInput: \u67e5\u5230\u662f\nTranscription: \u67e5\u5230\u662f"
+}

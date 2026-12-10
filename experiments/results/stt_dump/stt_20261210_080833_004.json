@@ -1,0 +1,10 @@
+{
+  "wav": "stt_20261210_080833_004.wav",
+  "sample_rate": 16000,
+  "num_samples": 36864,
+  "duration_s": 2.304,
+  "peak": 0.85,
+  "rms": 0.06485,
+  "stt_elapsed_s": 0.166,
+  "transcript": "Thanks, could you also get the news for me?"
+}

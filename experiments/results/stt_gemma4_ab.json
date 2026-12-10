@@ -1,0 +1,50 @@
+{
+  "load_s": 3.6129469871520996,
+  "results": [
+    {
+      "utt": "What's the time in Rochester?",
+      "whisper": "What's the time in Rochester?",
+      "gemma": "What's the time in Rochester?",
+      "whisper_wer": 0.0,
+      "gemma_wer": 0.0,
+      "whisper_s": 3.0683677196502686,
+      "gemma_s": 0.47807884216308594
+    },
+    {
+      "utt": "What's the weather going to be like today?",
+      "whisper": "What's the weather going to be like today?",
+      "gemma": "What's the weather going to be like today?",
+      "whisper_wer": 0.0,
+      "gemma_wer": 0.0,
+      "whisper_s": 3.095710039138794,
+      "gemma_s": 4.443228006362915
+    },
+    {
+      "utt": "Remind me to check the oven in a few minutes.",
+      "whisper": "Remind me to check the oven in a few minutes.",
+      "gemma": "Remind me to check the oven in a few minutes.",
+      "whisper_wer": 0.0,
+      "gemma_wer": 0.0,
+      "whisper_s": 3.3662655353546143,
+      "gemma_s": 2.542567014694214
+    },
+    {
+      "utt": "Turn on the living room lights and close all the downstairs doors.",
+      "whisper": "Turn on the living room lights and close all the downstairs doors.",
+      "gemma": "Turn on the living room lights and close all the downstairs doors.",
+      "whisper_wer": 0.0,
+      "gemma_wer": 0.0,
+      "whisper_s": 3.5176939964294434,
+      "gemma_s": 0.5902316570281982
+    },
+    {
+      "utt": "Search for the best Italian restaurant near me and add it to my list.",
+      "whisper": "Search for the best Italian restaurant near me and add it to my list.",
+      "gemma": "Search for the best Italian restaurant near me and add it to my list.",
+      "whisper_wer": 0.0,
+      "gemma_wer": 0.0,
+      "whisper_s": 3.531818389892578,
+      "gemma_s": 0.6221005916595459
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "wav": "stt_20261210_081724_005.wav",
+  "sample_rate": 16000,
+  "num_samples": 49856,
+  "duration_s": 3.116,
+  "peak": 0.97792,
+  "rms": 0.05194,
+  "stt_elapsed_s": 5.333,
+  "transcript": "What happened in Minnesota this week?"
+}

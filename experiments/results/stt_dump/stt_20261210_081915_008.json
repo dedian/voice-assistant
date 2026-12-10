@@ -1,0 +1,10 @@
+{
+  "wav": "stt_20261210_081915_008.wav",
+  "sample_rate": 16000,
+  "num_samples": 33472,
+  "duration_s": 2.092,
+  "peak": 0.85,
+  "rms": 0.05866,
+  "stt_elapsed_s": 0.209,
+  "transcript": "Testing, testing, one, two."
+}

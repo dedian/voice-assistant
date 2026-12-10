@@ -1,0 +1,10 @@
+{
+  "wav": "stt_20261210_081923_009.wav",
+  "sample_rate": 16000,
+  "num_samples": 33472,
+  "duration_s": 2.092,
+  "peak": 0.85,
+  "rms": 0.05781,
+  "stt_elapsed_s": 0.185,
+  "transcript": "I'm just testing out voice to text."
+}

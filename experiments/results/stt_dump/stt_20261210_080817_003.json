@@ -1,0 +1,10 @@
+{
+  "wav": "stt_20261210_080817_003.wav",
+  "sample_rate": 16000,
+  "num_samples": 28672,
+  "duration_s": 1.792,
+  "peak": 0.85,
+  "rms": 0.05227,
+  "stt_elapsed_s": 0.133,
+  "transcript": "Next Tuesday."
+}

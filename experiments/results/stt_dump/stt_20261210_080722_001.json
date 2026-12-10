@@ -1,0 +1,10 @@
+{
+  "wav": "stt_20261210_080722_001.wav",
+  "sample_rate": 16000,
+  "num_samples": 28672,
+  "duration_s": 1.792,
+  "peak": 0.85,
+  "rms": 0.0728,
+  "stt_elapsed_s": 3.228,
+  "transcript": "Good morning."
+}

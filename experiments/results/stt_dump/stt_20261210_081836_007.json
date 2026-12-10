@@ -1,0 +1,10 @@
+{
+  "wav": "stt_20261210_081836_007.wav",
+  "sample_rate": 16000,
+  "num_samples": 25088,
+  "duration_s": 1.568,
+  "peak": 0.85,
+  "rms": 0.09662,
+  "stt_elapsed_s": 0.139,
+  "transcript": "That's not cool."
+}
