@@ -31,6 +31,9 @@
         border:1px solid #2a313b; background:var(--panel); color:var(--dim); font-size:18px;
         user-select:none; }
   #hf.on { background:var(--rec); border-color:var(--rec); color:#fff; }
+  #stop { flex:0 0 auto; width:44px; height:44px; border-radius:50%; cursor:pointer;
+          border:1px solid var(--rec); background:var(--panel); color:var(--rec);
+          font-size:16px; user-select:none; }
   #row { flex:1; display:flex; gap:8px; }
   #text { flex:1; background:#0d1117; color:var(--txt); border:1px solid #2a313b;
           border-radius:10px; padding:12px 14px; font:inherit; }
@@ -48,6 +51,7 @@
   <div id="bar">
     <button id="hf" title="hands-free: always-on mic (server-side VAD)">👂</button>
     <button id="ptt" title="hold to talk">🎤</button>
+    <button id="stop" title="stop / barge-in — cancel the current turn">⏹</button>
     <div id="row">
       <input id="text" placeholder="type, or hold 🎤 to talk · 👂 hands-free · try /reset" autocomplete="off"
         title="Commands: /reset clear history · /think toggle reasoning · /voices [name] list/change voice · /prompt show system prompt">
@@ -99,6 +103,7 @@ const status = document.getElementById("status");
 const ptt = document.getElementById("ptt");
 const textIn = document.getElementById("text");
 const sendBtn = document.getElementById("send");
+const stopBtn = document.getElementById("stop");
 
 let audioCtx = new AudioContext();
 let busy = false;   // a turn is in flight
@@ -200,6 +205,10 @@ function onMessage(ev) {
   } else if (m.type === "busy") {
     const b = addTurn("sys", ""); b.textContent = "(assistant is busy — turn dropped)";
     scroll();
+  } else if (m.type === "interrupted") {
+    // Barge-in / stop: the turn was cancelled. Cut off any TTS still playing;
+    // the `done` that follows resets the input state (cur / busy / send button).
+    stopPlayback();
   } else if (m.type === "cmd_reply") {
     const b = addTurn("sys", "assistant"); b.textContent = m.text; scroll();
   } else if (m.type === "error") {
@@ -263,15 +272,21 @@ let micChunks = [];
 async function ensureMic() {
   if (micReady) return;
   micCtx = new AudioContext({ sampleRate: 16000 });
-  const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+  // echoCancellation: browser AEC removes the assistant's own voice (played
+  // through this device's speakers) from the mic — the key to full-duplex
+  // barge-in. noiseSuppression / autoGainControl clean up the captured speech.
+  const stream = await navigator.mediaDevices.getUserMedia({
+    audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+  });
   micSource = micCtx.createMediaStreamSource(stream);
   micProc = micCtx.createScriptProcessor(4096, 1, 1);
   micProc.onaudioprocess = (e) => {
     const data = new Float32Array(e.inputBuffer.getChannelData(0));
     if (capturing) micChunks.push(data);
-    // Hands-free: stream to the server's VAD, but stay half-duplex — never
-    // send while a turn is in flight or our own TTS is still playing.
-    else if (streaming && !busy && playing.size === 0) micStreamChunks.push(data);
+    // Hands-free: stream to the server's VAD continuously (full-duplex) so the
+    // user can barge in while the assistant is generating or speaking. Self-echo
+    // is suppressed by browser AEC (echoCancellation above) + the server echo guard.
+    else if (streaming) micStreamChunks.push(data);
   };
   micSource.connect(micProc); micProc.connect(micCtx.destination);
   micReady = true;
@@ -341,6 +356,13 @@ async function toggleHandsFree() {
   setStatus("listening (hands-free)", "rec");
 }
 hf.onclick = toggleHandsFree;
+
+// ---- stop / barge-in: cancel the in-flight turn and cut off audio now ----
+stopBtn.onclick = () => {
+  stopPlayback();   // instant local feedback; the server `interrupted` re-confirms
+  if (ws && ws.readyState === WebSocket.OPEN)
+    ws.send(JSON.stringify({ type: "stop" }));
+};
 </script>
 </body>
 </html>

@@ -76,6 +76,22 @@ class Player:
         self._q.put(None)
         self._q.join()
 
+    def flush(self):
+        """Drop queued audio + silence the current chunk WITHOUT stopping the
+        player thread (barge-in: the next turn keeps using this Player).
+
+        Drains the queue (task_done-ing each dropped item so a later join()
+        doesn't hang), then sd.stop() unblocks sd.wait() in _run, which loops
+        back and blocks on the now-empty queue.
+        """
+        while True:
+            try:
+                self._q.get_nowait()
+            except queue.Empty:
+                break
+            self._q.task_done()
+        sd.stop()
+
 
 def _audio(msg):
     audio = np.frombuffer(base64.b64decode(msg["data"]), np.float32)
@@ -206,6 +222,10 @@ class Term:
                 print(f"  [tool: {msg.get('name', '')}]", end=" ", flush=True)
             elif t == "busy":
                 print("\n(assistant is busy — turn dropped)")
+            elif t == "interrupted":
+                # Barge-in / stop: turn cancelled. Drop TTS still queued/playing
+                # so the next utterance is heard cleanly (player thread survives).
+                self.player.flush()
             elif t == "error":
                 print(f"\n[error] {msg.get('error', '')}")
             elif t == "cmd_reply":

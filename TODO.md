@@ -139,13 +139,47 @@ fixed yet — this is the list to work through.
       `experiments/test_vad.py` (4/4) + `experiments/test_handsfree_e2e.py` (streamed TTS
       speech → STT → tool → reply; echo of the assistant's own utterance dropped).
       **Remaining: re-tune params by ear on real mic audio.**
-- [ ] **Phase 2 — barge-in (full-duplex).** While TTS plays, run AEC on the mic using the
-      TTS reference (we have it for free) → **Option B: reference-signal subtraction**
-      (pure numpy, cross-correlation delay estimate). **Log the self-echo diagnostic**
-      (interrupt offset from TTS-start; 80–350 ms every turn = hearing itself). On confirmed
-      barge-in: flush the `Speaker` queue, stop the sounddevice stream, cancel the in-flight
-      LLM generation, and route the captured speech to STT. **Escalate to Option C**
-      (`aec-audio-processing`, WebRTC APM AEC3) if double-talk handling is too rough.
+- [x] **Phase 2 — barge-in (full-duplex).** Done (2026-12): cancel path is live —
+      `chat.run_turn()`/`stream_reply()` poll a zero-arg `cancel` predicate (between SSE
+      deltas and between tool dispatches) and return the PARTIAL text instead of raising;
+      `server.py` `tts_worker` drops unsent sentences (checked before and after synthesis);
+      `{"type":"stop"}` cancels the in-flight turn and `{"type":"interrupted"}` tells clients
+      to flush queued audio (followed by `done`); web client gained a ⏹ stop button;
+      any genuine (non-echo) utterance during a turn auto-barges-in. **AEC is browser-based**
+      (`getUserMedia` `echoCancellation` on the mic) rather than the planned Option B
+      (reference-signal subtraction) / Option C (WebRTC APM) — the mic stays live during
+      generation + playback and the server's self-echo guard does the rest. Verified:
+      `experiments/test_bargein_e2e.py` (voice barge-in + explicit stop + recovery turn).
+      **Remaining: re-tune endpointing params by ear on real mic audio** — especially the
+      barge-in false-trigger rate with AEC on (the self-echo diagnostic note above still
+      stands if double-talk proves rough).
+      **Deferred (2026-12, deliberate): backchannel/interruption classifier.** A barge-in
+      gate (heuristic backchannel list, or cancel-then-classify on the transcript) was
+      designed but NOT built — decision: run as-is and measure first. Observation path:
+      `grep '\[barge-in\]'` the server log after real use; false triggers show up as the
+      transcript that cancelled the turn (backchannels / TV / room speech). Build the gate
+      only if that log shows real false-trigger frequency. Constraint if it's ever built:
+      the classifier can't gate the cancel itself — `chat.classify()` hits the same
+      single-slot llama-swap model that's busy streaming the in-flight turn, so an LLM
+      classifier must run AFTER the cancel (or be a non-LLM heuristic).
+
+## Research backlog (from Reddit survey, 2026-12 — see RESEARCH.md)
+
+- [ ] **Parakeet TDT 0.6B v3 STT backend** — ~600× realtime on GPU + better EN accuracy than
+      Whisper. `stt.py` is cleanly factored (`STT_MODEL` env var, single `transcribe()`), so add
+      a second backend behind the same interface. Caveat: NeMo on CPU int8 is *slower* than
+      faster-whisper — only worth it on GPU.
+- [ ] **Small-model classifier offload** — `chat.classify()` round-trips the 35B just to emit
+      HARD/EASY + one bridge phrase; a 4B-class model suffices for binary routing if it can stay
+      resident. (Better spent on thinking on/off than split-brain LLM routing — rejected by
+      `tool_reliability_results.json` + cold-swap TTFT data.)
+- [ ] **Dynamic tool scoping** — 4 tools always in schema; expose only the relevant 1–2 per turn
+      (community: helps small models most). Classifier could pick the subset.
+- [ ] **Gemma 4 E4B native-audio probe** — E4B accepts audio input directly; could replace
+      VAD→Whisper→LLM for short commands. Probe as an experiment (style of `gemma_ab.py`),
+      not a rewrite.
+- [ ] **Omnivoice TTS** — only if voice cloning is wanted; additive behind the `Synthesizer`
+      interface.
 
 ## Search tool (recency / recall)
 

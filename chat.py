@@ -24,7 +24,7 @@ import requests
 import tools
 
 BASE = "http://localhost:8001/v1"
-MODEL = "qwen4-35b-a3b-gguf"  # one model for everything; thinking toggled per-request via enable_thinking (gemma only)
+MODEL = "qwen4-35b-a3b-gguf-voice"  # one model for everything; thinking toggled per-request via enable_thinking (gemma only)
 
 # The per-request enable_thinking toggle only works on models whose chat template exposes it
 # (the gemma family). Others — qwen4, gpt-oss — reject an explicit enable_thinking as a
@@ -139,67 +139,87 @@ def _flush(buf, on_sentence):
     return buf
 
 
-def run_turn(messages, on_sentence=None, on_tool=None, on_token=None):
+def run_turn(messages, on_sentence=None, on_tool=None, on_token=None, cancel=None):
     """One user turn: model may call tools (looped), then speaks a final answer.
 
     on_token, if given, is called with each content delta as it arrives (the
     networked server uses this to stream text to a client; the REPL passes None).
+
+    cancel, if given, is a zero-arg predicate polled between deltas / tool calls.
+    When it returns True the turn is aborted (barge-in / stop): the in-flight SSE
+    stream is closed and the reply text generated SO FAR is returned, so the caller
+    can keep the partial as the assistant's turn. Returns None if nothing was
+    generated yet.
 
     Returns the spoken reply text. Tool results are fed back to the model as tool
     messages so it can phrase them for speech; raw data is never shown to the user.
     on_tool, if given, is called once before the first tool runs — a spoken bridge so
     the user isn't left in silence while a search/crawl takes several seconds.
     """
+    def _cancelled():
+        return cancel is not None and cancel()
+
     use_tools = bool(tools.TOOLS)
     announced_tool = False
     while True:
+        if _cancelled():
+            return None
         if not use_tools:
-            return stream_reply(messages, on_sentence=on_sentence, on_token=on_token)
+            return stream_reply(messages, on_sentence=on_sentence, on_token=on_token,
+                                cancel=cancel)
         r = _post_chat(messages)
         r.raise_for_status()
         tool_calls, content, buf = [], [], []
-        for delta, _ in _iter_deltas(r):
-            for tc in delta.get("tool_calls") or []:
-                fn = tc.get("function") or {}
-                idx = tc.get("index")
-                if idx is not None:
-                    # OpenAI streaming: the index identifies which tool call
-                    # this fragment belongs to.
-                    i = idx
-                    while len(tool_calls) <= i:
+        try:
+            for delta, _ in _iter_deltas(r):
+                if _cancelled():
+                    break
+                for tc in delta.get("tool_calls") or []:
+                    fn = tc.get("function") or {}
+                    idx = tc.get("index")
+                    if idx is not None:
+                        # OpenAI streaming: the index identifies which tool call
+                        # this fragment belongs to.
+                        i = idx
+                        while len(tool_calls) <= i:
+                            tool_calls.append({"id": None, "type": "function",
+                                               "function": {"name": "", "arguments": ""}})
+                    elif tc.get("id"):
+                        # A tool call carrying an id but no index is a NEW call, not
+                        # a continuation. llama-swap's non-streaming body returns the
+                        # whole tool_calls array at once with no index field; keying
+                        # on index (defaulting to 0) would merge every parallel call
+                        # into one slot and concatenate their names/arguments.
                         tool_calls.append({"id": None, "type": "function",
                                            "function": {"name": "", "arguments": ""}})
-                elif tc.get("id"):
-                    # A tool call carrying an id but no index is a NEW call, not
-                    # a continuation. llama-swap's non-streaming body returns the
-                    # whole tool_calls array at once with no index field; keying
-                    # on index (defaulting to 0) would merge every parallel call
-                    # into one slot and concatenate their names/arguments.
-                    tool_calls.append({"id": None, "type": "function",
-                                       "function": {"name": "", "arguments": ""}})
-                    i = len(tool_calls) - 1
-                else:
-                    # Streaming continuation fragment (arguments only, no
-                    # id/index): append to the most recent slot.
-                    if not tool_calls:
-                        tool_calls.append({"id": None, "type": "function",
-                                           "function": {"name": "", "arguments": ""}})
-                    i = len(tool_calls) - 1
-                slot = tool_calls[i]
-                if tc.get("id"):
-                    slot["id"] = tc["id"]
-                if fn.get("name"):
-                    slot["function"]["name"] += fn["name"]
-                if fn.get("arguments"):
-                    slot["function"]["arguments"] += fn["arguments"]
-            c = delta.get("content")
-            if c:
-                content.append(c)
-                print(c, end="", flush=True)
-                if on_token:
-                    on_token(c)
-                buf.append(c)
-                buf = _flush(buf, on_sentence)
+                        i = len(tool_calls) - 1
+                    else:
+                        # Streaming continuation fragment (arguments only, no
+                        # id/index): append to the most recent slot.
+                        if not tool_calls:
+                            tool_calls.append({"id": None, "type": "function",
+                                               "function": {"name": "", "arguments": ""}})
+                        i = len(tool_calls) - 1
+                    slot = tool_calls[i]
+                    if tc.get("id"):
+                        slot["id"] = tc["id"]
+                    if fn.get("name"):
+                        slot["function"]["name"] += fn["name"]
+                    if fn.get("arguments"):
+                        slot["function"]["arguments"] += fn["arguments"]
+                c = delta.get("content")
+                if c:
+                    content.append(c)
+                    print(c, end="", flush=True)
+                    if on_token:
+                        on_token(c)
+                    buf.append(c)
+                    buf = _flush(buf, on_sentence)
+        finally:
+            r.close()  # release the SSE connection (early exit or normal end)
+        if _cancelled():
+            # Barge-in / stop: keep whatever was generated so far.
+            return "".join(content).strip() or None
         text = "".join(content).strip()
         real_calls = [tc for tc in tool_calls if tc["function"]["name"]]
         if not real_calls:
@@ -215,6 +235,8 @@ def run_turn(messages, on_sentence=None, on_tool=None, on_token=None):
             announced_tool = True
         messages.append({"role": "assistant", "content": None, "tool_calls": real_calls})
         for tc in real_calls:
+            if _cancelled():
+                return "".join(content).strip() or None
             name = tc["function"]["name"]
             print(f"  [tool: {name} {tc['function']['arguments']}] ", end="", flush=True)
             result, err = tools.dispatch(tc)
@@ -231,20 +253,32 @@ def run_turn(messages, on_sentence=None, on_tool=None, on_token=None):
         # each id-bearing call in its own slot.)
 
 
-def stream_reply(messages, on_sentence=None, on_token=None):
+def stream_reply(messages, on_sentence=None, on_token=None, cancel=None):
     """Stream a reply. Prints tokens as they arrive; calls on_sentence(text) per sentence.
-    on_token, if given, is called with each content delta (for networked streaming)."""
+    on_token, if given, is called with each content delta (for networked streaming).
+    cancel, if given, is a zero-arg predicate polled between deltas; when True the
+    stream is closed early and the partial reply generated so far is returned."""
+    def _cancelled():
+        return cancel is not None and cancel()
+
     r = _post_chat(messages)
     r.raise_for_status()
     full, buf = [], []
-    for delta, _ in _iter_deltas(r):
-        content = delta.get("content")
-        if content:
-            full.append(content)
-            print(content, end="", flush=True)
-            if on_token:
-                on_token(content)
-            buf = _flush([content] + buf, on_sentence)
+    try:
+        for delta, _ in _iter_deltas(r):
+            if _cancelled():
+                break
+            content = delta.get("content")
+            if content:
+                full.append(content)
+                print(content, end="", flush=True)
+                if on_token:
+                    on_token(content)
+                buf = _flush([content] + buf, on_sentence)
+    finally:
+        r.close()  # release the SSE connection (early exit or normal end)
+    if _cancelled():
+        return "".join(full)  # partial reply on barge-in / stop
     tail = "".join(buf).strip()
     if on_sentence and tail:
         on_sentence(tail)
@@ -264,8 +298,8 @@ def main():
                         help="push-to-talk: type ! to speak a message (faster-whisper STT)")
     parser.add_argument("--mic-device", type=int, default=13,
                         help="input device index (default 13 = pipewire default)")
-    parser.add_argument("--model", default="qwen4-35b-a3b-gguf",
-                        help="model id at localhost:8001 (default: qwen4-35b-a3b-gguf; thinking toggled per-request on gemma)")
+    parser.add_argument("--model", default="qwen4-35b-a3b-gguf-voice",
+                        help="model id at localhost:8001 (default: qwen4-35b-a3b-gguf-voice; thinking toggled per-request on gemma)")
     args = parser.parse_args()
 
     global MODEL, THINK, ENABLE_THINKING

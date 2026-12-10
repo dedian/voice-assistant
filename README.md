@@ -11,9 +11,9 @@ mic → VAD → STT → LLM → TTS → speaker
                  └── done (faster-whisper; hands-free or PTT)
 ```
 
-- **LLM**: `qwen4-35b-a3b-gguf` via llama-swap, OpenAI-compatible API at `http://localhost:8001` (default since Gemma issues; `--model gemma4-12b-gguf` still available)
+- **LLM**: `qwen4-35b-a3b-gguf-voice` via llama-swap, OpenAI-compatible API at `http://localhost:8001` (voice-optimized def: ctx 32k, no mmproj, n-cpu-moe 40; `--model` overrides, e.g. `gemma4-12b-gguf`)
 - **STT**: faster-whisper `small.en` (done, CPU int8, hands-free + PTT; Parakeet TDT 0.6B v3 = documented upgrade path)
-- **VAD**: Silero VAD v6 (done ✅ — server-side `vad.py`, hands-free half-duplex live; barge-in = next)
+- **VAD**: Silero VAD v6 (done ✅ — server-side `vad.py`, hands-free live; barge-in ✅ full-duplex)
 - **TTS**: Kokoro-82M (done, CPU, whole-response by default)
 - **Reach**: today = single terminal REPL (`chat.py`). Target = **networked, multi-device** (phones / laptop / desktop / smart speaker on the LAN) — see **`DESIGN.md`**.
 
@@ -162,6 +162,7 @@ Tested via `edge_cases.py` (27 single-shot + 3 multi-turn). Handled well: ASR-st
 - **Interface**: `stt.transcribe()` takes a WAV path or a 16kHz float32 mono ndarray (bypasses faster-whisper's `av.open` file decode, which PyAV 19 broke via a dropped `metadata_errors` kwarg).
 - **Verified end-to-end**: mic → STT → LLM (stream) → Kokoro TTS. Real speech transcribed accurately, replies spoken.
 - **Hands-free (VAD)** ✅ (2026-12): `vad.py` — Silero VAD v6 (ONNX) + endpointing (trailing silence 700 ms, min speech 250 ms, max utterance 15 s, 200 ms pre-roll). Clients stream raw mic as `chunk` messages; the server runs one lazy `VadGate` per connection (text-only clients never pay for the model). Half-duplex: clients gate the mic while own TTS plays / own turn is in flight. Self-echo guard drops mic-heard assistant audio (`deduped reason=echo`, word containment vs the last spoken turn). `!` / 🎤 PTT stays as fallback. Verified mic-free: `experiments/test_vad.py` (4/4) + `experiments/test_handsfree_e2e.py` (streamed TTS speech → STT → tool → reply; echo of the assistant's own utterance dropped). Params to re-tune by ear on real mic audio.
+- **Barge-in (full-duplex interruption)** ✅ (2026-12): the assistant can be interrupted mid-reply, by voice or by the ⏹ stop button. Wire additions: client→server `{"type":"stop"}` cancels the in-flight turn; server→client `{"type":"interrupted"}` flushes queued audio (always followed by `done`). Server side: `chat.run_turn()`/`stream_reply()` take a zero-arg `cancel` predicate (checked between SSE deltas and between tool dispatches; returns the PARTIAL text instead of raising), the TTS worker drops unsent sentences (checked before and after synthesis), and the partial reply stays in conversation history. Any genuine (non-echo) utterance during a turn auto-barges-in — the self-echo guard is what distinguishes an interruption from hearing itself. Browser client: mic stays live during generation/playback with `echoCancellation` AEC suppressing the assistant's own voice. Verified: `experiments/test_bargein_e2e.py` (voice barge-in + explicit stop + recovery turn).
 
 ### Prosody tuning (LLM audio judge) ✅
 

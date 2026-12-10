@@ -31,7 +31,10 @@ Wire protocol (JSON over WebSocket):
         hands-free mic stream; server-side Silero VAD + endpointing (vad.py)
         turns it into whole utterances, handled like push-to-talk audio
     {"type":"cmd","cmd":"/reset|/prompt|/think|/voices","args":"..."}
-    {"type":"stop"}                           (barge-in; real effect later)
+    {"type":"stop"}                           barge-in: cancel the in-flight turn
+                                              (LLM stream + queued TTS) and flush
+                                              this client's audio; replies with
+                                              {"type":"interrupted"} then {"type":"done"}
   server -> client:
     {"type":"welcome","client_id":"...","name":"..."}   your identity
     {"type":"history","messages":[...],"in_turn":bool}  late-join sync
@@ -48,6 +51,8 @@ Wire protocol (JSON over WebSocket):
     {"type":"cmd_reply","text":"..."}
     {"type":"busy"}                           queue full, turn dropped
     {"type":"error","error":"..."}
+    {"type":"interrupted","origin":"..."}     your turn was cancelled (barge-in/stop):
+                                              flush any buffered TTS audio now
     {"type":"done","origin":"..."}            your turn complete
 
 The web client (web/index.html) is served over the SAME port as the WebSocket,
@@ -245,7 +250,7 @@ class Brain:
     ECHO_RATIO = 0.75      # word-overlap vs last spoken turn that counts as echo
     HISTORY_TAIL = 20      # non-system messages sent to a late joiner
 
-    def __init__(self, voice="af_heart", tts_device="auto", model="qwen4-35b-a3b-gguf"):
+    def __init__(self, voice="af_heart", tts_device="auto", model="qwen4-35b-a3b-gguf-voice"):
         chat.MODEL = model
         self.model = model
         self.system = chat.build_system(open(chat.SYSTEM_PROMPT_FILE).read().strip())
@@ -259,6 +264,7 @@ class Brain:
         self.in_turn = False
         self.recent: list[tuple[float, str]] = []   # (monotonic, transcript)
         self._spoken: list[str] = []  # what the assistant spoke last turn (echo guard)
+        self._cancel = threading.Event()  # set to abort the in-flight turn (barge-in)
         self._name_n = 0
 
     # --- client registry / broadcast -------------------------------------
@@ -288,6 +294,23 @@ class Brain:
     def _origin(self, client: Client) -> dict:
         return {"origin": client.id, "name": client.name}
 
+    # --- barge-in / stop -----------------------------------------------------
+
+    async def interrupt(self, client: Client):
+        """Cancel the in-flight turn (barge-in) and flush this client's audio.
+
+        Sets the cancel flag the running turn polls (chat.run_turn checks it
+        between deltas/tool calls; the TTS worker drops unsent sentences). The
+        worker then finishes the turn with `interrupted` + `done`. We send
+        `interrupted` here immediately so the client flushes its audio buffer
+        without waiting for the worker to notice; if no turn is in flight (or
+        queued) we also send `done` so the client clears its busy state.
+        """
+        self._cancel.set()
+        await self._send(client, {"type": "interrupted", **self._origin(client)})
+        if not self.in_turn and self.queue.empty():
+            await self._send(client, {"type": "done", **self._origin(client)})
+
     # --- multi-mic dedup ---------------------------------------------------
 
     def _is_duplicate(self, text: str) -> bool:
@@ -314,10 +337,13 @@ class Brain:
         Guards the loop where a mic hears the assistant's voice from another
         device's speakers and submits it back as a user turn (the speaking
         device itself is gated client-side while its own TTS plays). The
-        reference is everything spoken last turn (thinking/tool phrases +
-        reply), so a captured fragment of any of it still matches.
+        reference is everything spoken so far — thinking/tool phrases plus the
+        reply sentences the TTS worker has already sent (so it also covers an
+        echo captured MID-turn, not just after the turn ends) — so a captured
+        fragment of any of it still matches. `list()` snapshots the reference
+        because the TTS worker thread appends to it concurrently.
         """
-        spoken = " ".join(self._spoken)
+        spoken = " ".join(list(self._spoken))
         if not spoken:
             return False
         # Single-char tokens are noise ("p.m." -> p, m vs "pm"); drop them.
@@ -355,7 +381,22 @@ class Brain:
                                       "reason": "echo"})
             await self._send(client, {"type": "done", **self._origin(client)})
             return
+        self._trigger_barge_in(client, heard)
         await self.submit(Job("text", client, text=heard))
+
+    def _trigger_barge_in(self, client: Client, heard: str):
+        """Cancel the in-flight turn if a genuine new utterance arrives mid-turn.
+
+        Barge-in: someone is talking (or typing) over the assistant. Cancel the
+        in-flight turn so the new question gets answered promptly instead of
+        waiting for the current reply to finish. The new job queues behind the
+        worker's (fast) cancel cleanup. Callers must have already filtered
+        duplicates / self-echo, so this only fires on a real interruption.
+        """
+        if self.in_turn:
+            self._cancel.set()
+            print(f"[barge-in] {client.name} interrupted the in-flight turn "
+                  f"with: {heard[:50]!r}", flush=True)
 
     # --- turn queue ---------------------------------------------------------
 
@@ -392,6 +433,7 @@ class Brain:
         client = job.client
         loop = asyncio.get_running_loop()
         origin = self._origin(client)
+        self._cancel.clear()  # fresh turn: a previous barge-in must not abort this one
         self._spoken = []   # reset the echo-guard reference for this turn
         self.messages.append({"role": "user", "content": job.text})
         await self._broadcast({"type": "user", "text": job.text, **origin})
@@ -428,16 +470,25 @@ class Brain:
                 if text is None:
                     tts_q.task_done()
                     break
+                if self._cancel.is_set():
+                    tts_q.task_done()
+                    continue          # dropped: barge-in / stop
                 audio = self.synth.synthesize(text)
+                if self._cancel.is_set():
+                    tts_q.task_done()
+                    continue          # synthesized, but don't send after a cancel
                 asyncio.run_coroutine_threadsafe(
                     self._send(client, {"type": "audio", "data": _b64(audio),
                                         "sample_rate": SAMPLE_RATE}), loop).result()
+                self._spoken.append(text)  # echo-guard ref: what actually went out
                 tts_q.task_done()
 
         tts_thread = threading.Thread(target=tts_worker, daemon=True)
         tts_thread.start()
 
         def on_tool():
+            if self._cancel.is_set():
+                return
             self._spoken.append(chat.TOOL_PHRASE)
             audio = self.synth.synthesize(chat.TOOL_PHRASE)  # blocking, in worker thread
             asyncio.run_coroutine_threadsafe(
@@ -448,7 +499,8 @@ class Brain:
         try:
             reply = await loop.run_in_executor(
                 None, lambda: chat.run_turn(self.messages, on_sentence=tts_q.put,
-                                            on_tool=on_tool, on_token=on_token))
+                                            on_tool=on_tool, on_token=on_token,
+                                            cancel=self._cancel.is_set))
         except Exception as e:
             self.messages.pop()  # drop the user turn on error
             tts_q.put(None)
@@ -458,6 +510,19 @@ class Brain:
             return
         tts_q.put(None)
         await loop.run_in_executor(None, tts_thread.join)  # drain: audio before `done`
+        if self._cancel.is_set():
+            # Barge-in / stop: the turn was cancelled. Keep the partial reply
+            # (what was actually generated/said) in history so the conversation
+            # stays coherent, tell the origin to flush, and end the turn.
+            partial = (reply or "").strip()
+            if partial:
+                self.messages.append({"role": "assistant", "content": partial})
+                self._spoken.append(partial)
+            await self._send(client, {"type": "interrupted", **origin})
+            await self._send(client, {"type": "done", **origin})
+            print(f"[turn] {client.name}: {job.text[:50]!r} -> INTERRUPTED "
+                  f"({len(partial)} chars kept)", flush=True)
+            return
         self.messages.append({"role": "assistant", "content": reply or ""})
         self._spoken.append(reply or "")
         await self._send(client, {"type": "done", **origin})
@@ -523,6 +588,7 @@ async def handle_client(ws, brain: Brain, client: Client):
             if t == "text":
                 user = (msg.get("text") or "").strip()
                 if user:
+                    brain._trigger_barge_in(client, user)
                     await brain.submit(Job("text", client, text=user))
             elif t in ("audio", "chunk"):
                 audio = np.frombuffer(base64.b64decode(msg["data"]), np.float32)
@@ -543,9 +609,9 @@ async def handle_client(ws, brain: Brain, client: Client):
                 await brain.submit(Job("cmd", client, cmd=msg.get("cmd", ""),
                                        args=(msg.get("args") or "").strip()))
             elif t == "stop":
-                # Stage 2: still nothing to cancel (the reply is synthesized after
-                # the turn). Real barge-in (flush audio + cancel LLM) = VAD stage.
-                await brain._send(client, {"type": "done", **brain._origin(client)})
+                # Barge-in / stop: cancel the in-flight turn (LLM stream + queued
+                # TTS) and flush this client's audio buffer.
+                await brain.interrupt(client)
     except websockets.ConnectionClosed:
         pass
     finally:
@@ -572,7 +638,7 @@ def main():
     parser.add_argument("--port", default=DEFAULT_PORT)
     parser.add_argument("--voice", default="af_heart")
     parser.add_argument("--tts-device", default="auto", choices=["auto", "cpu", "cuda"])
-    parser.add_argument("--model", default="qwen4-35b-a3b-gguf")
+    parser.add_argument("--model", default="qwen4-35b-a3b-gguf-voice")
     parser.add_argument("--no-tls", action="store_true",
                         help="serve plain ws://http instead of wss://https "
                              "(mic then only works from localhost)")

@@ -113,7 +113,16 @@ class VadGate:
         return done
 
     def reset(self):
-        """Drop any partial utterance (e.g. after barge-in / playback)."""
+        """Drop any partial utterance (e.g. after barge-in / playback).
+
+        Deliberately NOT wired into the barge-in / `stop` path: the gate
+        self-cleans when an utterance is yielded (_endpoint -> _reset_utterance),
+        and a voice-triggered barge-in always arrives on an already-yielded
+        utterance, so there is no stale state to clear. Resetting on an explicit
+        `stop` would instead TRUNCATE a user utterance in progress (dropping the
+        pre-stop audio), which is worse than letting the full utterance through.
+        Kept for manual / testing use.
+        """
         self._residual = np.zeros(0, np.float32)
         self._preroll.clear()
         self._reset_utterance()

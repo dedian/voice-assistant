@@ -25,7 +25,8 @@ VOICES = [
 ]
 
 
-MIN_FREE_VRAM = 4 * 1024**3  # Kokoro-82M is tiny (~0.5GB); 4GB free is plenty of headroom
+MIN_FREE_VRAM = 2 * 1024**3  # Kokoro-82M is tiny (~0.5GB); 2GB free is plenty of headroom
+# (voice llama-server leaves ~2.6GB free on the 5070 Ti; 4GB never fit alongside it)
 
 
 _EMOJI = re.compile(
