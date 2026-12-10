@@ -120,6 +120,7 @@ function f32toB64(f32) {
     bin += String.fromCharCode.apply(null, bytes.subarray(i, i + CH));
   return btoa(bin);
 }
+let nextStart = 0;   // AudioContext clock time for the next queued chunk
 function playAudio(b64, sampleRate) {
   const bin = atob(b64), arr = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
@@ -128,13 +129,18 @@ function playAudio(b64, sampleRate) {
   buf.copyToChannel(f32, 0);
   const src = audioCtx.createBufferSource();
   src.buffer = buf; src.connect(audioCtx.destination);
+  // TTS arrives per sentence as several chunks per turn: schedule each right
+  // after the previous one ends (gapless) instead of starting it immediately.
+  const t = Math.max(audioCtx.currentTime, nextStart);
+  nextStart = t + buf.duration;
   src.onended = () => playing.delete(src);
   playing.add(src);
-  src.start();
+  src.start(t);
 }
 function stopPlayback() {
   for (const src of playing) { try { src.stop(); } catch (e) {} }
   playing.clear();
+  nextStart = 0;   // barge-in: schedule new audio from now, not a stale time
 }
 
 function onMessage(ev) {
@@ -280,13 +286,16 @@ function endCapture() {
   capturing = false;
   ptt.classList.remove("rec");
   const total = micChunks.reduce((s, c) => s + c.length, 0);
-  const out = new Float32Array(total); let off = 0;
+  const sr = micCtx ? micCtx.sampleRate : 16000;
+  // Pad ~300ms of silence after release: a fast pointerup can land mid-phoneme
+  // and the tail pad gives STT room to finish the last word.
+  const pad = Math.round(0.3 * sr);
+  const out = new Float32Array(total + pad); let off = 0;
   for (const c of micChunks) { out.set(c, off); off += c.length; }
   micChunks = [];
   // Report the context's ACTUAL sample rate: browsers often ignore the
   // {sampleRate:16000} request and run at the hardware rate (e.g. 48k). The
   // server resamples to 16k before STT, so recognition stays clean either way.
-  const sr = micCtx ? micCtx.sampleRate : 16000;
   const minSamples = Math.round(0.1 * sr);  // ignore captures shorter than ~0.1s
   if (total > minSamples && !busy)
     sendTurn({ type: "audio", data: f32toB64(out), sample_rate: sr });

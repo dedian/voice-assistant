@@ -38,7 +38,9 @@ Wire protocol (JSON over WebSocket):
     {"type":"peer","client_id":"...","name":"...","event":"joined|left"}
     {"type":"user","text":"...","origin":"...","name":"..."}  someone's input
     {"type":"text","text":<delta>,"origin":"...","name":"..."}  streamed reply
-    {"type":"audio","data":<b64 float32 24k>,"sample_rate":24000}  TTS (origin only)
+    {"type":"audio","data":<b64 float32 24k>,"sample_rate":24000}
+        TTS (origin only). Replies are synthesized per sentence as the LLM
+        streams, so a turn may deliver several audio chunks in order.
     {"type":"heard","text":"...","elapsed":0.3,"origin":"...","name":"..."}
     {"type":"deduped","text":"...","reason":"duplicate|echo"}
         dropped as a multi-mic duplicate or as the assistant's own voice
@@ -69,6 +71,7 @@ import http
 import json
 import math
 import os
+import queue
 import re
 import secrets
 import socket
@@ -412,6 +415,28 @@ class Brain:
         def on_token(tok):
             send_sync({"type": "text", "text": tok, **origin})
 
+        # Sentence-level TTS: synthesize each sentence as the LLM completes it
+        # instead of waiting for the whole reply (CPU Kokoro takes seconds on a
+        # full paragraph, so first audio would otherwise arrive very late). One
+        # worker thread keeps the audio chunks ordered; `done` waits for the
+        # queue to drain so clients still see the turn end after all its audio.
+        tts_q: "queue.Queue[str | None]" = queue.Queue()
+
+        def tts_worker():
+            while True:
+                text = tts_q.get()
+                if text is None:
+                    tts_q.task_done()
+                    break
+                audio = self.synth.synthesize(text)
+                asyncio.run_coroutine_threadsafe(
+                    self._send(client, {"type": "audio", "data": _b64(audio),
+                                        "sample_rate": SAMPLE_RATE}), loop).result()
+                tts_q.task_done()
+
+        tts_thread = threading.Thread(target=tts_worker, daemon=True)
+        tts_thread.start()
+
         def on_tool():
             self._spoken.append(chat.TOOL_PHRASE)
             audio = self.synth.synthesize(chat.TOOL_PHRASE)  # blocking, in worker thread
@@ -422,17 +447,19 @@ class Brain:
 
         try:
             reply = await loop.run_in_executor(
-                None, lambda: chat.run_turn(self.messages, on_sentence=None,
+                None, lambda: chat.run_turn(self.messages, on_sentence=tts_q.put,
                                             on_tool=on_tool, on_token=on_token))
         except Exception as e:
             self.messages.pop()  # drop the user turn on error
+            tts_q.put(None)
+            await loop.run_in_executor(None, tts_thread.join)
             await self._send(client, {"type": "error", "error": str(e)})
             await self._send(client, {"type": "done", **origin})
             return
+        tts_q.put(None)
+        await loop.run_in_executor(None, tts_thread.join)  # drain: audio before `done`
         self.messages.append({"role": "assistant", "content": reply or ""})
         self._spoken.append(reply or "")
-        if reply:
-            await self._speak(client, reply, loop)
         await self._send(client, {"type": "done", **origin})
         print(f"[turn] {client.name}: {job.text[:50]!r} -> {len(reply or '')} chars",
               flush=True)

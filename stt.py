@@ -124,6 +124,10 @@ def record_ptt(device: int = 13) -> np.ndarray:
         tail = audio[-int(TARGET_SR * 1.5):]
         if np.abs(tail).max() < 0.01:
             audio = audio[:-TARGET_SR]
+    # pad ~300ms of silence: recording stops the instant Enter is pressed, so
+    # a quick press can clip the last phoneme (STT then guesses the truncated
+    # word). The tail pad gives both engines room to finish it.
+    audio = np.concatenate([audio, np.zeros(int(TARGET_SR * 0.3), np.float32)])
     return audio
 
 
