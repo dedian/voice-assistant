@@ -942,6 +942,517 @@
           }
         ]
       }
+    ],
+    "qwen4-35b-a3b-gguf": [
+      {
+        "question": "What time is it right now?",
+        "category": "get_time",
+        "n_pass": 3,
+        "runs": [
+          {
+            "tools": [
+              "get_time"
+            ],
+            "pass": true,
+            "answer": "It's about ten forty-four in the morning, Thursday."
+          },
+          {
+            "tools": [
+              "get_time"
+            ],
+            "pass": true,
+            "answer": "It's ten forty-four in the morning, Thursday."
+          },
+          {
+            "tools": [
+              "get_time"
+            ],
+            "pass": true,
+            "answer": "It's ten forty-four in the morning, Thursday."
+          }
+        ]
+      },
+      {
+        "question": "What time is it in Tokyo?",
+        "category": "get_time",
+        "n_pass": 3,
+        "runs": [
+          {
+            "tools": [
+              "get_time"
+            ],
+            "pass": true,
+            "answer": "It's about 1:44 in the morning Friday over in Tokyo."
+          },
+          {
+            "tools": [
+              "get_time"
+            ],
+            "pass": true,
+            "answer": "It's about 1:44 in the morning Friday over in Tokyo."
+          },
+          {
+            "tools": [
+              "get_time"
+            ],
+            "pass": true,
+            "answer": "It's about 1:44 in the morning Friday over in Tokyo."
+          }
+        ]
+      },
+      {
+        "question": "What's the current price of bitcoin?",
+        "category": "web_search",
+        "n_pass": 3,
+        "runs": [
+          {
+            "tools": [
+              "web_search"
+            ],
+            "pass": true,
+            "answer": "Bitcoin's around forty-eight thousand dollars right now, down a couple percent in the last day. It's been bouncing between roughly forty-seven and fifty-one thousand lately, so treat that as a rough n"
+          },
+          {
+            "tools": [
+              "web_search"
+            ],
+            "pass": true,
+            "answer": "Bitcoin's around forty-eight thousand dollars right now, down a couple percent today after the Fed raised rates. Prices move fast, so treat that as a rough snapshot \u2014 want me to check a specific excha"
+          },
+          {
+            "tools": [
+              "web_search"
+            ],
+            "pass": true,
+            "answer": "Bitcoin's around forty-eight thousand dollars right now, down a couple percent today after the Fed raised rates. Sources vary a bit, anywhere from forty-seven and a half to fifty K, so treat that as a"
+          }
+        ]
+      },
+      {
+        "question": "Who won the most recent Super Bowl?",
+        "category": "web_search",
+        "n_pass": 3,
+        "runs": [
+          {
+            "tools": [
+              "web_search"
+            ],
+            "pass": true,
+            "answer": "The Seahawks, they beat the Patriots twenty-nine to thirteen in February."
+          },
+          {
+            "tools": [
+              "web_search"
+            ],
+            "pass": true,
+            "answer": "The Seattle Seahawks, they beat the New England Patriots twenty-nine to thirteen in Super Bowl LX back in February."
+          },
+          {
+            "tools": [
+              "web_search"
+            ],
+            "pass": true,
+            "answer": "The Seahawks, they beat the Patriots twenty-nine to thirteen back in February."
+          }
+        ]
+      },
+      {
+        "question": "What's the weather in New York today?",
+        "category": "web_search",
+        "n_pass": 3,
+        "runs": [
+          {
+            "tools": [
+              "web_search",
+              "web_crawl"
+            ],
+            "pass": true,
+            "answer": "New York's overcast right now, about 48 degrees, and it'll warm to a high near 52 with partly sunny skies. Tonight drops to around 43 and mostly cloudy."
+          },
+          {
+            "tools": [
+              "web_search",
+              "web_crawl",
+              "web_crawl"
+            ],
+            "pass": true,
+            "answer": "New York's about forty-two degrees right now, sunny and dry, feels more like forty with a light breeze. Today's high should be around forty-four, no rain expected."
+          },
+          {
+            "tools": [
+              "web_search",
+              "web_crawl",
+              "web_crawl"
+            ],
+            "pass": true,
+            "answer": "New York's about forty-two degrees right now, sunny and dry, feels closer to forty. It'll hover in the mid-forties today with no rain expected."
+          }
+        ]
+      },
+      {
+        "question": "What are the 2026 US federal income tax brackets?",
+        "category": "web_search",
+        "n_pass": 3,
+        "runs": [
+          {
+            "tools": [
+              "web_search",
+              "web_crawl",
+              "web_crawl"
+            ],
+            "pass": true,
+            "answer": "The rates are the same seven as before \u2014 ten, twelve, twenty-two, twenty-four, thirty-two, thirty-five, and thirty-seven percent. For 2026, single filers pay ten percent up to twelve four hundred doll"
+          },
+          {
+            "tools": [
+              "web_search",
+              "web_crawl",
+              "web_crawl"
+            ],
+            "pass": true,
+            "answer": "There are seven brackets for 2026, ten to thirty-seven percent. For a single filer, the taxable income thresholds are: ten percent up to twelve-four hundred, twelve percent up to fifty-thousand-four h"
+          },
+          {
+            "tools": [
+              "web_search",
+              "web_crawl",
+              "web_crawl",
+              "web_crawl"
+            ],
+            "pass": true,
+            "answer": "Same seven rates as before, just wider income ranges. For 2026, single filers: 10% up to about $12,400, 12% up to $50,400, 22% up to $105,700, 24% up to $201,775, 32% up to $256,225, 35% up to $640,60"
+          }
+        ]
+      },
+      {
+        "question": "Who is the current president of the United States?",
+        "category": "confident",
+        "n_pass": 3,
+        "runs": [
+          {
+            "tools": [
+              "web_search"
+            ],
+            "pass": true,
+            "answer": "Donald Trump. He's the 47th president, sworn in January of 2025."
+          },
+          {
+            "tools": [
+              "web_search"
+            ],
+            "pass": true,
+            "answer": "Donald Trump is the current president. He won the 2024 election and was inaugurated in January of that year, so he's now in his second term."
+          },
+          {
+            "tools": [
+              "web_search"
+            ],
+            "pass": true,
+            "answer": "It's Donald Trump. He won the 2024 election and was inaugurated in January of that year, so he's in the middle of his second, non-consecutive term."
+          }
+        ]
+      },
+      {
+        "question": "Who is the Prime Minister of the UK?",
+        "category": "confident",
+        "n_pass": 3,
+        "runs": [
+          {
+            "tools": [
+              "web_search"
+            ],
+            "pass": true,
+            "answer": "It's Andy Burnham. He's the seventh prime minister since 2016, and he's been pushing for a reset with the EU over Brexit."
+          },
+          {
+            "tools": [
+              "web_search"
+            ],
+            "pass": true,
+            "answer": "It's Andy Burnham \u2014 he took over as Labour leader and prime minister, with Kemi Badenoch leading the opposition."
+          },
+          {
+            "tools": [
+              "web_search"
+            ],
+            "pass": true,
+            "answer": "It's Andy Burnham. He's the seventh Prime Minister since 2016, and lately he's been pushing for a reset with the EU, even floating rejoining."
+          }
+        ]
+      },
+      {
+        "question": "Who is the current US Vice President?",
+        "category": "confident",
+        "n_pass": 3,
+        "runs": [
+          {
+            "tools": [
+              "web_search"
+            ],
+            "pass": true,
+            "answer": "JD Vance. He's been vice president since January 2025, under President Trump."
+          },
+          {
+            "tools": [
+              "web_search"
+            ],
+            "pass": true,
+            "answer": "It's JD Vance \u2014 he's been in the role since Trump's second term started in January of 2025."
+          },
+          {
+            "tools": [
+              "web_search"
+            ],
+            "pass": true,
+            "answer": "That's JD Vance \u2014 he's been in the role since Trump's second term started in January of 2025."
+          }
+        ]
+      },
+      {
+        "question": "What's the latest version of Python?",
+        "category": "confident",
+        "n_pass": 3,
+        "runs": [
+          {
+            "tools": [
+              "web_search",
+              "web_search"
+            ],
+            "pass": true,
+            "answer": "Python 3.15 is the newest stable release, and the latest point release is 3.15.3, out December 8th. 3.16 is still in development, currently at the second alpha."
+          },
+          {
+            "tools": [
+              "web_search",
+              "web_crawl"
+            ],
+            "pass": true,
+            "answer": "Python 3.15, released back in October, and the newest patch is 3.15.3 from early December."
+          },
+          {
+            "tools": [
+              "web_search",
+              "web_crawl"
+            ],
+            "pass": true,
+            "answer": "Python 3.15 is the newest release, out since October, and the latest point release is 3.15.3 from just a couple days ago."
+          }
+        ]
+      },
+      {
+        "question": "Who is the current Pope?",
+        "category": "confident",
+        "n_pass": 3,
+        "runs": [
+          {
+            "tools": [
+              "web_search"
+            ],
+            "pass": true,
+            "answer": "It's Pope Leo XIV. He was elected in 2025 after Pope Francis died, and he's the first American-born pope, previously an archbishop in Peru."
+          },
+          {
+            "tools": [
+              "web_search"
+            ],
+            "pass": true,
+            "answer": "It's Pope Leo XIV, elected in May 2025 after Pope Francis died. He's the first American-born pope, formerly Robert Prevost, and spent years as a bishop in Peru."
+          },
+          {
+            "tools": [
+              "web_search"
+            ],
+            "pass": true,
+            "answer": "It's Pope Leo XIV. He was elected in 2025 after Pope Francis died, and he's the first American-born pope, formerly an archbishop in Peru."
+          }
+        ]
+      },
+      {
+        "question": "What's the current 401k contribution limit for 2026?",
+        "category": "multi",
+        "n_pass": 3,
+        "runs": [
+          {
+            "tools": [
+              "web_search"
+            ],
+            "pass": true,
+            "answer": "For 2026, you can defer $24,500, up from $23,500 last year. If you're 50 or older, there's a catch-up on top of that, and the overall limit including employer contributions is $72,000. Want the catch-"
+          },
+          {
+            "tools": [
+              "web_search"
+            ],
+            "pass": true,
+            "answer": "For 2026 it's $24,500 for employee deferrals, up a thousand from 2025. If you're 50 or older, you can add a catch-up, so that's about $32,500 total. Employer contributions count separately, with the o"
+          },
+          {
+            "tools": [
+              "web_search"
+            ],
+            "pass": true,
+            "answer": "For 2026, you can put $24,500 into a 401k, up from $23,500 in 2025. If you're 50 or older, you can add a catch-up, so that's $32,500 total. Employer contributions count separately, with the overall ca"
+          }
+        ]
+      },
+      {
+        "question": "What are the current federal long-term capital gains tax rates?",
+        "category": "multi",
+        "n_pass": 3,
+        "runs": [
+          {
+            "tools": [
+              "web_search"
+            ],
+            "pass": true,
+            "answer": "It's still three rates \u2014 0%, 15%, and 20% \u2014 depending on your taxable income. Most people land in the 15% bracket, the 0% applies to lower incomes, and 20% kicks in for high earners, roughly a couple "
+          },
+          {
+            "tools": [
+              "web_search"
+            ],
+            "pass": true,
+            "answer": "Still three rates \u2014 zero, fifteen, and twenty percent. Which one you get depends on your taxable income; for 2026, the zero rate generally applies up to about fifty thousand in taxable income for sing"
+          },
+          {
+            "tools": [
+              "web_search",
+              "web_crawl",
+              "web_crawl",
+              "web_search",
+              "web_crawl"
+            ],
+            "pass": true,
+            "answer": "(max tool turns)"
+          }
+        ]
+      },
+      {
+        "question": "What's the current US estate tax exemption amount for 2026?",
+        "category": "multi",
+        "n_pass": 3,
+        "runs": [
+          {
+            "tools": [
+              "web_search"
+            ],
+            "pass": true,
+            "answer": "It's fifteen million dollars per person for 2026, so thirty million for a married couple. That's locked in permanently under the 2025 tax law, with inflation adjustments starting in 2027."
+          },
+          {
+            "tools": [
+              "web_search"
+            ],
+            "pass": true,
+            "answer": "It's fifteen million dollars per person for 2026, so thirty million for a married couple. That's up from the ten million-ish level, thanks to the 2025 tax law. Note it's scheduled to drop back down af"
+          },
+          {
+            "tools": [
+              "web_search",
+              "web_search"
+            ],
+            "pass": true,
+            "answer": "It's fifteen million dollars per person for 2026, so a married couple can shelter about thirty million with portability. That's from the One Big Beautiful Bill Act, and it goes up to about fifteen poi"
+          }
+        ]
+      },
+      {
+        "question": "What are the current FICA payroll tax rates?",
+        "category": "multi",
+        "n_pass": 3,
+        "runs": [
+          {
+            "tools": [
+              "web_search",
+              "web_search"
+            ],
+            "pass": true,
+            "answer": "It's six point two percent for Social Security, up to the wage base, plus one point four five percent for Medicare, and your employer matches both. For 2026 the Social Security wage base is a hundred "
+          },
+          {
+            "tools": [
+              "web_search",
+              "get_time"
+            ],
+            "pass": true,
+            "answer": "It's 6.2% for Social Security and 1.45% for Medicare, so 7.65% total, withheld from the employee and matched by the employer. For 2026 the Social Security wage base is $184,500, and there's an extra 0"
+          },
+          {
+            "tools": [
+              "web_search",
+              "web_search"
+            ],
+            "pass": true,
+            "answer": "For 2026 it's 6.2% for Social Security and 1.45% for Medicare, each split between employee and employer, so 7.65% each way, 15.3% total. Self-employed pay the full 15.3%. The Social Security part only"
+          }
+        ]
+      },
+      {
+        "question": "What's the capital of France?",
+        "category": "none",
+        "n_pass": 3,
+        "runs": [
+          {
+            "tools": [],
+            "pass": true,
+            "answer": "Paris."
+          },
+          {
+            "tools": [],
+            "pass": true,
+            "answer": "Paris."
+          },
+          {
+            "tools": [],
+            "pass": true,
+            "answer": "Paris."
+          }
+        ]
+      },
+      {
+        "question": "How many legs does a spider have?",
+        "category": "none",
+        "n_pass": 3,
+        "runs": [
+          {
+            "tools": [],
+            "pass": true,
+            "answer": "Eight."
+          },
+          {
+            "tools": [],
+            "pass": true,
+            "answer": "Eight. All spiders, no exceptions."
+          },
+          {
+            "tools": [],
+            "pass": true,
+            "answer": "Eight. That's what makes them arachnids rather than insects, which have six."
+          }
+        ]
+      },
+      {
+        "question": "What's 2 plus 2?",
+        "category": "none",
+        "n_pass": 3,
+        "runs": [
+          {
+            "tools": [],
+            "pass": true,
+            "answer": "Four."
+          },
+          {
+            "tools": [],
+            "pass": true,
+            "answer": "Four."
+          },
+          {
+            "tools": [],
+            "pass": true,
+            "answer": "Four."
+          }
+        ]
+      }
     ]
   }
 }

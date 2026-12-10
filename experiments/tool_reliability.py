@@ -90,13 +90,18 @@ def run_once(q, sysp, model):
     """One turn. Returns (tools_called, answer_text)."""
     msgs = [{"role": "system", "content": sysp}, {"role": "user", "content": q}]
     tools_called = []
+    # The per-request enable_thinking toggle only works on models whose chat
+    # template exposes it (gemma family); qwen4/gpt-oss reject it as a
+    # "conflicting thinking settings" Jinja error (same gate as chat.py).
+    kwargs = {}
+    if "gemma" in model.lower():
+        kwargs["chat_template_kwargs"] = {"enable_thinking": False}
     for _ in range(MAX_TOOL_TURNS):
         r = requests.post(
             BASE,
             json={"model": model, "messages": msgs, "temperature": 0.3,
                   "tools": tools.tools_schema(), "tool_choice": "auto",
-                  "stream": False,
-                  "chat_template_kwargs": {"enable_thinking": False}},
+                  "stream": False, **kwargs},
             timeout=120)
         r.raise_for_status()
         msg = r.json()["choices"][0]["message"]
