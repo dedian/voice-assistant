@@ -67,6 +67,7 @@ it on: --token hunter2 (or VOICE_TOKEN env); clients then pass ?token=...
 Run:
     .venv/bin/python server.py
     .venv/bin/python server.py --voice af_bella --port 8765
+    .venv/bin/python server.py --tts-backend breeze   # needs breeze-server running
 """
 import argparse
 import asyncio
@@ -97,7 +98,8 @@ from websockets.http11 import Response
 import chat
 import vad
 from stt import get_model, transcribe
-from tts import SAMPLE_RATE, Synthesizer, VOICES
+from tts import (BREEZE_URL, BreezeSynthesizer, BreezeWSSession, SAMPLE_RATE,
+                 Synthesizer, VOICES)
 
 HOST = "0.0.0.0"
 DEFAULT_PORT = 8765
@@ -250,13 +252,38 @@ class Brain:
     ECHO_RATIO = 0.75      # word-overlap vs last spoken turn that counts as echo
     HISTORY_TAIL = 20      # non-system messages sent to a late joiner
 
-    def __init__(self, voice="af_heart", tts_device="auto", model="qwen4-35b-a3b-gguf-voice"):
+    def __init__(self, voice="af_heart", tts_device="auto", model="qwen4-35b-a3b-gguf-voice",
+                 tts_backend="kokoro", breeze_url=BREEZE_URL, tts_mode="auto",
+                 tts_pause_ms=300):
         chat.MODEL = model
         self.model = model
         self.system = chat.build_system(open(chat.SYSTEM_PROMPT_FILE).read().strip())
         self.messages = [{"role": "system", "content": self.system}]
         self.think = False
-        self.synth = Synthesizer(voice=voice, device=tts_device)
+        if tts_backend == "breeze":
+            # Kokoro voice names mean nothing to Breeze — fall back to its
+            # default (the registered reference-clip voice) unless a Breeze
+            # voice id / description was given.
+            if voice in VOICES:
+                print(f"[server] voice '{voice}' is a Kokoro voice; "
+                      f"using the Breeze default", flush=True)
+                voice = None
+            self.synth = BreezeSynthesizer(voice=voice, url=breeze_url)
+        else:
+            self.synth = Synthesizer(voice=voice, device=tts_device)
+        # TTS granularity: "sentence" = one synth call per sentence (lowest
+        # first-audio latency, but each sentence is an independent generation,
+        # so tone/volume can drift between them); "turn" = one call for the
+        # whole reply (breeze-server generates a single text in one pass —
+        # pieces past --split-chars are conditioned on the previous one — so
+        # prosody stays consistent; first audio waits for the full LLM output).
+        # "auto": Breeze streams well enough to afford "turn"; CPU Kokoro takes
+        # seconds on a full paragraph, so it keeps "sentence".
+        if tts_mode == "auto":
+            tts_mode = "turn" if tts_backend == "breeze" else "sentence"
+        self.tts_mode = tts_mode
+        self.tts_backend = tts_backend
+        self.tts_pause_ms = tts_pause_ms
         threading.Thread(target=get_model, daemon=True).start()  # warm STT in bg
         # Stage 2 state
         self.clients: dict[str, Client] = {}
@@ -457,12 +484,22 @@ class Brain:
         def on_token(tok):
             send_sync({"type": "text", "text": tok, **origin})
 
-        # Sentence-level TTS: synthesize each sentence as the LLM completes it
-        # instead of waiting for the whole reply (CPU Kokoro takes seconds on a
-        # full paragraph, so first audio would otherwise arrive very late). One
-        # worker thread keeps the audio chunks ordered; `done` waits for the
-        # queue to drain so clients still see the turn end after all its audio.
+        # TTS granularity is self.tts_mode (see __init__): "sentence" feeds
+        # each sentence to the queue as the LLM completes it; "turn" collects
+        # the whole reply and enqueues it as ONE item after the LLM finishes
+        # (one breeze-server generation = consistent prosody across sentences).
+        # Either way one worker thread keeps the audio chunks ordered, and
+        # `done` waits for the queue to drain so clients see the turn end only
+        # after all its audio.
         tts_q: "queue.Queue[str | None]" = queue.Queue()
+        parts: list[str] = []  # turn mode: sentences collected from the LLM
+        parts_done = threading.Event()  # stream mode: LLM finished feeding
+
+        def on_sentence(s):
+            if self.tts_mode == "turn":
+                parts.append(s)
+            else:
+                tts_q.put(s)
 
         def tts_worker():
             while True:
@@ -483,7 +520,85 @@ class Brain:
                 self._spoken.append(text)  # echo-guard ref: what actually went out
                 tts_q.task_done()
 
-        tts_thread = threading.Thread(target=tts_worker, daemon=True)
+        def tts_stream_worker():
+            # --tts-mode stream: one Breeze WS session for the whole turn.
+            # Sentences are fed as the LLM produces them (each 'flush' is one
+            # piece); the session keeps the streaming voice conditioning across
+            # pieces, so the turn is continuous like turn mode but with
+            # streaming first-audio latency. Each piece is synthesized with no
+            # inter-sentence pause, so a short silence is inserted between
+            # pieces (client-agnostic: it's baked into the audio we send).
+            if self.tts_backend != "breeze":
+                tts_worker()  # stream is Breeze-only; fall back to HTTP sentence
+                return
+            pause = np.zeros(int(SAMPLE_RATE * self.tts_pause_ms / 1000),
+                             dtype=np.float32)
+            sess = BreezeWSSession(self.synth, seed=42)
+            try:
+                sess.open()
+            except Exception as e:
+                print(f"[server] breeze WS session open failed ({e}); "
+                      f"falling back to sentence TTS", flush=True)
+                try:
+                    sess.close()
+                except Exception:
+                    pass
+                tts_worker()
+                return
+            piece = 0
+            ended = False
+            try:
+                while True:
+                    if self._cancel.is_set():
+                        break
+                    if not ended:
+                        while not tts_q.empty():
+                            try:
+                                text = tts_q.get_nowait()
+                            except queue.Empty:
+                                break
+                            if text is None:
+                                continue
+                            sess.feed(text)
+                        if parts_done.is_set():
+                            sess.end()
+                            ended = True
+                    try:
+                        msg = sess.recv(timeout=0.1)
+                    except TimeoutError:
+                        continue
+                    except Exception:
+                        break  # connection dropped / server error
+                    if isinstance(msg, bytes):
+                        pcm = (np.frombuffer(msg, dtype="<i2").astype(np.float32)
+                               / 32768.0)
+                        asyncio.run_coroutine_threadsafe(
+                            self._send(client, {"type": "audio", "data": _b64(pcm),
+                                                "sample_rate": SAMPLE_RATE}),
+                            loop).result()
+                    else:
+                        m = json.loads(msg)
+                        if m.get("type") == "speaking":
+                            piece += 1
+                            if piece > 1:  # pause between pieces, not before first
+                                asyncio.run_coroutine_threadsafe(
+                                    self._send(client, {"type": "audio",
+                                                        "data": _b64(pause),
+                                                        "sample_rate": SAMPLE_RATE}),
+                                    loop).result()
+                        elif m.get("type") == "done":
+                            break
+                        elif m.get("type") == "error":
+                            print(f"[server] breeze WS error: "
+                                  f"{m.get('message')}", flush=True)
+                            break
+            finally:
+                sess.close()
+
+        if self.tts_mode == "stream":
+            tts_thread = threading.Thread(target=tts_stream_worker, daemon=True)
+        else:
+            tts_thread = threading.Thread(target=tts_worker, daemon=True)
         tts_thread.start()
 
         def on_tool():
@@ -498,16 +613,20 @@ class Brain:
 
         try:
             reply = await loop.run_in_executor(
-                None, lambda: chat.run_turn(self.messages, on_sentence=tts_q.put,
+                None, lambda: chat.run_turn(self.messages, on_sentence=on_sentence,
                                             on_tool=on_tool, on_token=on_token,
                                             cancel=self._cancel.is_set))
         except Exception as e:
             self.messages.pop()  # drop the user turn on error
+            parts_done.set()  # stream mode: unblock the worker even on error
             tts_q.put(None)
             await loop.run_in_executor(None, tts_thread.join)
             await self._send(client, {"type": "error", "error": str(e)})
             await self._send(client, {"type": "done", **origin})
             return
+        if self.tts_mode == "turn" and parts and not self._cancel.is_set():
+            tts_q.put(" ".join(parts))  # one generation for the whole reply
+        parts_done.set()  # stream mode: no more sentences will arrive
         tts_q.put(None)
         await loop.run_in_executor(None, tts_thread.join)  # drain: audio before `done`
         if self._cancel.is_set():
@@ -545,13 +664,14 @@ class Brain:
                      else "off (auto-route)")
             await self._send(client, {"type": "cmd_reply", "text": f"thinking: {state}"})
         elif cmd == "/voices":
-            if args and args in VOICES:
+            if args and self.synth.accepts_voice(args):
                 self.synth.set_voice(args)
                 await self._speak(client, f"Voice set to {args}. How do I sound now?", loop)
                 await self._send(client, {"type": "cmd_reply", "text": f"voice: {args}"})
             else:
                 lines = ["Available voices (current marked with *):"]
-                lines += [f"  {'*' if v == self.synth.voice else ' '} {v}" for v in VOICES]
+                lines += [f"  {'*' if v == self.synth.voice else ' '} {v}"
+                          for v in self.synth.voices]
                 await self._send(client, {"type": "cmd_reply", "text": "\n".join(lines)})
         else:
             await self._send(client, {"type": "cmd_reply", "text": f"(unknown command: {cmd})"})
@@ -636,9 +756,26 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--host", default=HOST)
     parser.add_argument("--port", default=DEFAULT_PORT)
-    parser.add_argument("--voice", default="af_heart")
+    parser.add_argument("--voice", default="mika",
+                        help="Kokoro voice name, or with --tts-backend breeze: "
+                             "a registered voice id or free-form voice description")
     parser.add_argument("--tts-device", default="auto", choices=["auto", "cpu", "cuda"])
-    parser.add_argument("--model", default="qwen4-35b-a3b-gguf-voice")
+    parser.add_argument("--tts-backend", default="breeze", choices=["kokoro", "breeze"],
+                        help="Kokoro in-process, or Breeze TTS 2 via breeze-server")
+    parser.add_argument("--breeze-url", default=BREEZE_URL,
+                        help="breeze-server base URL (with --tts-backend breeze)")
+    parser.add_argument("--tts-mode", default="stream", choices=["auto", "sentence", "turn", "stream"],
+                        help="TTS granularity: 'sentence' = one call per sentence "
+                             "(lowest latency, prosody may drift between sentences); "
+                             "'turn' = one call for the whole reply (consistent "
+                             "prosody, first audio waits for the full LLM output); "
+                             "'stream' = Breeze WS session, one connection per turn "
+                             "(streaming latency + consistent prosody); "
+                             "'auto' = turn for breeze, sentence for kokoro")
+    parser.add_argument("--tts-pause-ms", type=int, default=300,
+                        help="silence inserted between TTS pieces in 'stream' mode "
+                             "(the WS session generates each piece with no pause)")
+    parser.add_argument("--model", default="qwen4-35b-a3b-gguf-call")
     parser.add_argument("--no-tls", action="store_true",
                         help="serve plain ws://http instead of wss://https "
                              "(mic then only works from localhost)")
@@ -648,7 +785,9 @@ def main():
     args = parser.parse_args()
 
     TOKEN = _resolve_token(args.token)
-    brain = Brain(voice=args.voice, tts_device=args.tts_device, model=args.model)
+    brain = Brain(voice=args.voice, tts_device=args.tts_device, model=args.model,
+                  tts_backend=args.tts_backend, breeze_url=args.breeze_url,
+                  tts_mode=args.tts_mode, tts_pause_ms=args.tts_pause_ms)
 
     async def handler(ws):
         # Identity from the handshake query: ?name=phone (id is random per conn).
@@ -671,7 +810,8 @@ def main():
                                    process_request=process_request,
                                    ssl=ssl_ctx):
             print(f"[server] assistant on {scheme}://{args.host}:{args.port} "
-                  f"(model {args.model}, voice {args.voice}) — waiting for clients",
+                  f"(model {args.model}, tts {args.tts_backend}/{brain.tts_mode}, "
+                  f"voice {args.voice}) — waiting for clients",
                   flush=True)
             print(f"[server] web client:  {pagescheme}://{_lan_ip()}:{args.port}/ "
                   f"(open on a phone/laptop on the LAN; accept the self-signed cert once)",

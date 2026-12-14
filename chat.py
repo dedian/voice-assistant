@@ -292,6 +292,10 @@ def main():
     parser.add_argument("--tts-voice", default="af_heart")
     parser.add_argument("--tts-device", default="auto", choices=["auto", "cpu", "cuda"],
                         help="TTS device: auto = GPU if >=4GB VRAM free, else CPU")
+    parser.add_argument("--tts-backend", default="kokoro", choices=["kokoro", "breeze"],
+                        help="Kokoro in-process, or Breeze TTS 2 via breeze-server")
+    parser.add_argument("--breeze-url", default=None,
+                        help="breeze-server base URL (default: tts.BREEZE_URL)")
     parser.add_argument("--stream-tts", action="store_true",
                         help="synthesize per sentence as the LLM streams (default: whole response, better prosody)")
     parser.add_argument("--mic", action="store_true",
@@ -316,9 +320,17 @@ def main():
 
     speaker = None
     if args.voice:
-        from tts import Speaker, VOICES
+        if args.tts_backend == "breeze":
+            from tts import BREEZE_URL, BreezeSpeaker
 
-        speaker = Speaker(voice=args.tts_voice, device=args.tts_device)
+            # --tts-voice defaults to a Kokoro name; for Breeze that means
+            # "use the default voice" unless a real id/description was given.
+            v = None if args.tts_voice == "af_heart" else args.tts_voice
+            speaker = BreezeSpeaker(voice=v, url=args.breeze_url or BREEZE_URL)
+        else:
+            from tts import Speaker
+
+            speaker = Speaker(voice=args.tts_voice, device=args.tts_device)
         speaker.start()
 
     mic_hint = ", mic: on (type ! to speak)" if args.mic else ""
@@ -372,20 +384,20 @@ def main():
                 print("(voice is off — restart with --voice)")
                 continue
             parts = user.split(maxsplit=1)
-            if len(parts) > 1 and parts[1] in VOICES:
+            if len(parts) > 1 and speaker.accepts_voice(parts[1]):
                 speaker.set_voice(parts[1])
                 speaker.say(f"Voice set to {parts[1]}. How do I sound now?")
                 speaker.wait()
                 continue
             print("Available voices (current marked with *):")
-            for v in VOICES:
-                mark = "*" if v == speaker._voice else " "
+            for v in speaker.voices:
+                mark = "*" if v == speaker.voice else " "
                 print(f"  {mark} {v}")
             try:
                 pick = input("pick a voice (or q to keep current): ").strip()
             except EOFError:
                 pick = "q"
-            if pick in VOICES:
+            if pick and pick != "q" and speaker.accepts_voice(pick):
                 speaker.set_voice(pick)
                 speaker.say(f"Voice set to {pick}. How do I sound now?")
                 speaker.wait()
