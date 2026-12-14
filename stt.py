@@ -1,29 +1,41 @@
-"""STT: faster-whisper transcription (CPU, int8).
+"""STT: speech-to-text transcription (CPU, int8).
 
-Model: turbo (large-v3-turbo) by default — most noise-robust (halves WER at low
-SNR vs small.en), ~1.6GB, still fast on CPU int8. Override with STT_MODEL env
-var (e.g. "small.en" for a lighter ~244MB model, "medium", "large-v3").
+Two backends, picked by the STT_MODEL env var (default "parakeet"):
+
+- "parakeet" (default): Parakeet TDT 0.6B v3, int8 ONNX via onnx-asr.
+  Non-autoregressive: ~0.67GB, loads in ~1s, and a 4.6s utterance transcribes
+  in ~0.3s on CPU (RTF ~0.07) — several times faster than whisper turbo.
+  English-only. Weights are cached locally; HF_HUB_OFFLINE is set so no
+  HuggingFace network calls are made.
+- faster-whisper sizes ("turbo", "small.en", "medium", "large-v3"): the legacy
+  backend. "turbo" (large-v3-turbo) is the most noise-robust (halves WER at low
+  SNR vs small.en), ~1.6GB, autoregressive and slower.
 
 Usage:
     .venv/bin/python stt.py                        # benchmark on ab_streaming WAVs (known ground truth)
     .venv/bin/python stt.py path/to/file.wav       # transcribe a single file
-    .venv/bin/python stt.py --model medium         # different model size
+    .venv/bin/python stt.py --model turbo          # use the whisper backend instead
 """
 import argparse
 import os
 import re
 import time
 
+# Parakeet weights are cached locally; never reach out to HuggingFace (same
+# convention as tts.py). An explicit HF_HUB_OFFLINE in the env still wins.
+os.environ.setdefault("HF_HUB_OFFLINE", "1")
+
 import numpy as np
-from faster_whisper import WhisperModel
 from scipy.io import wavfile
 from scipy.signal import resample_poly
 
-DEFAULT_MODEL = os.environ.get("STT_MODEL", "turbo")
-BEAM_SIZE = int(os.environ.get("STT_BEAM_SIZE", "5"))  # 1=fastest, 5=more accurate
+PARAKEET = "parakeet"  # STT_MODEL value that selects the onnx-asr backend
+PARAKEET_ID = "nemo-parakeet-tdt-0.6b-v3"
+DEFAULT_MODEL = os.environ.get("STT_MODEL", PARAKEET)
+BEAM_SIZE = int(os.environ.get("STT_BEAM_SIZE", "5"))  # whisper backend only: 1=fastest, 5=more accurate
 DEVICE = "cpu"
 COMPUTE = "int8"
-TARGET_SR = 16000  # faster-whisper expects 16kHz float32 mono when given an array
+TARGET_SR = 16000  # both backends expect 16kHz float32 mono when given an array
 
 import threading
 
@@ -31,13 +43,36 @@ _model = None
 _model_lock = threading.Lock()
 
 
-def get_model(size: str = DEFAULT_MODEL) -> WhisperModel:
+def _load_parakeet():
+    import onnx_asr
+    import onnxruntime
+
+    opts = onnxruntime.SessionOptions()
+    # Cap ONNX Runtime threads: STT shares the box with llama-server (-t 8) and
+    # TTS, so don't let it grab all cores for a sub-second job.
+    opts.intra_op_num_threads = min(8, os.cpu_count() or 8)
+    t0 = time.time()
+    m = onnx_asr.load_model(PARAKEET_ID, quantization="int8",
+                            providers=["CPUExecutionProvider"], sess_options=opts)
+    print(f"[stt] loaded parakeet tdt 0.6b v3 int8 on cpu in {time.time()-t0:.1f}s")
+    return m
+
+
+def _load_whisper(size: str):
+    from faster_whisper import WhisperModel
+
+    t0 = time.time()
+    m = WhisperModel(size, device=DEVICE, compute_type=COMPUTE)
+    print(f"[stt] loaded {size} on {DEVICE} ({COMPUTE}) in {time.time()-t0:.1f}s")
+    return m
+
+
+def get_model(size: str = DEFAULT_MODEL):
+    """Load (once) and return the STT model: parakeet adapter or WhisperModel."""
     global _model
     with _model_lock:
         if _model is None:
-            t0 = time.time()
-            _model = WhisperModel(size, device=DEVICE, compute_type=COMPUTE)
-            print(f"[stt] loaded {size} on {DEVICE} ({COMPUTE}) in {time.time()-t0:.1f}s")
+            _model = _load_parakeet() if size == PARAKEET else _load_whisper(size)
     return _model
 
 
@@ -75,6 +110,21 @@ def _normalize_peak(audio: np.ndarray, target: float = 0.85) -> np.ndarray:
     return (audio * (target / peak)).astype(np.float32)
 
 
+def _recognize_parakeet(model, audio: np.ndarray) -> str:
+    """One recognize() call; if it comes back empty, retry with 0.25s of silence
+    padded on both ends (a clipped first/last phoneme can make the model give up
+    on short clips — same trick open-cascade's speech server uses)."""
+    text = model.recognize(audio, sample_rate=TARGET_SR)
+    if isinstance(text, (list, tuple)):
+        text = " ".join(text)
+    if not text:
+        pad = np.zeros(int(TARGET_SR * 0.25), np.float32)
+        text = model.recognize(np.concatenate([pad, audio, pad]), sample_rate=TARGET_SR)
+        if isinstance(text, (list, tuple)):
+            text = " ".join(text)
+    return text or ""
+
+
 def transcribe(audio, size: str = DEFAULT_MODEL, normalize: bool = True) -> tuple[str, float, float]:
     """audio: WAV path or float32 16kHz mono ndarray. Returns (text, elapsed, duration).
 
@@ -88,6 +138,9 @@ def transcribe(audio, size: str = DEFAULT_MODEL, normalize: bool = True) -> tupl
         audio = _normalize_peak(audio)
     model = get_model(size)
     t0 = time.time()
+    if hasattr(model, "recognize"):  # parakeet adapter (onnx-asr)
+        text = _recognize_parakeet(model, audio)
+        return text, time.time() - t0, len(audio) / TARGET_SR
     segments, info = model.transcribe(audio, language="en", beam_size=BEAM_SIZE,
                                      vad_filter=False, condition_on_previous_text=False)
     text = " ".join(s.text.strip() for s in segments)
@@ -191,7 +244,8 @@ def benchmark(size: str = DEFAULT_MODEL):
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("files", nargs="*", help="WAV files to transcribe (no files = benchmark)")
-    ap.add_argument("--model", default=DEFAULT_MODEL, help="faster-whisper model size")
+    ap.add_argument("--model", default=DEFAULT_MODEL,
+                    help="STT backend: 'parakeet' (default) or a faster-whisper size")
     args = ap.parse_args()
 
     if args.files:

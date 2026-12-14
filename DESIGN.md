@@ -155,12 +155,18 @@ Rough, single-user, LAN, server-side STT/TTS. Dominated by the two LLM hops + ST
 |---|---|
 | Mic + VAD gate | 50–100 ms |
 | LAN up | 5–15 ms |
-| STT (faster-whisper small.en, short utterance, server CPU) | 150–400 ms |
+| STT (parakeet tdt 0.6b v3 int8, CPU; ~0.14 s/utterance avg) | 100–250 ms |
 | Classifier (LLM call) | 200–500 ms |
 | LLM time-to-first-token | 300–800 ms |
 | TTS first chunk (streaming, first sentence) | 200–500 ms |
 | LAN down + speaker | 30–70 ms |
 | **Total to first word** | **~1–2.5 s** |
+
+STT was faster-whisper (small.en in this table, turbo in practice — avg ~2.25 s/utterance on real
+mic clips, beam 5) until the parakeet swap; parakeet is non-autoregressive and measures ~0.14 s avg
+on the same 10 clips (16x faster). Override with `STT_MODEL=turbo` to fall back. Caveat: parakeet
+hallucinated extra words on ~2 of 10 real clips in A/B — needs a listening test before it's trusted
+(see TODO.md).
 
 Lever: streaming TTS gets the first word out as soon as the first sentence is generated; dropping or
 caching the classifier shaves 200–500 ms.
