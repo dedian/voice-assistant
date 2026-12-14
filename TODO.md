@@ -165,10 +165,22 @@ fixed yet — this is the list to work through.
 
 ## Research backlog (from Reddit survey, 2026-12 — see RESEARCH.md)
 
-- [ ] **Parakeet TDT 0.6B v3 STT backend** — ~600× realtime on GPU + better EN accuracy than
-      Whisper. `stt.py` is cleanly factored (`STT_MODEL` env var, single `transcribe()`), so add
-      a second backend behind the same interface. Caveat: NeMo on CPU int8 is *slower* than
-      faster-whisper — only worth it on GPU.
+- [x] **Parakeet TDT 0.6B v3 STT backend** — done 2026-12 via **onnx-asr** (ONNX int8, CPU),
+      *not* NeMo. The old caveat ("NeMo on CPU int8 is slower than faster-whisper — only worth it
+      on GPU") does **not** apply to the ONNX runtime: on this box parakeet measures ~0.14 s per
+      utterance vs faster-whisper turbo ~2.25 s on the same 10 real mic clips (**16x faster**),
+      ~0.67 GB, loads in ~1 s, zero VRAM. `stt.py` default is now `STT_MODEL=parakeet`;
+      `STT_MODEL=turbo` falls back to whisper. `onnx-asr==0.13.0` added to requirements.txt.
+      See the quality caveat below before trusting it in production.
+- [ ] **Parakeet quality validation (listening test)** — A/B on the 10 real mic clips in
+      `experiments/results/stt_dump/` (whisper turbo = prior default) found the two disagree on 5:
+      clip 010 parakeet hallucinated (transcript *longer* than the 1.6 s audio: "How do I say
+      you're not going to be able to do" vs whisper "How do I start you?"), clip 006 a clear glitch
+      ("Could you s explain…"), clip 008 suspicious (parakeet appends "what we're gonna do" — could
+      be whisper truncating or parakeet hallucinating), clips 005/009 punctuation/wording diffs.
+      Known NEMO/parakeet failure mode on short noisy clips. **Listen to the clips and decide**
+      whether parakeet stays the default or whisper does until this is resolved. The padding-retry
+      in `_recognize_parakeet` only fixes *empty* results, not hallucinations.
 - [ ] **Small-model classifier offload** — `chat.classify()` round-trips the 35B just to emit
       HARD/EASY + one bridge phrase; a 4B-class model suffices for binary routing if it can stay
       resident. (Better spent on thinking on/off than split-brain LLM routing — rejected by
@@ -179,7 +191,46 @@ fixed yet — this is the list to work through.
       VAD→Whisper→LLM for short commands. Probe as an experiment (style of `gemma_ab.py`),
       not a rewrite.
 - [ ] **Omnivoice TTS** — only if voice cloning is wanted; additive behind the `Synthesizer`
-      interface.
+      interface. (Breeze TTS 2 backend added 2026-12 already covers cloning + voice design —
+      see below; Omnivoice only if a specifically better cloned voice is wanted.)
+
+## Breeze TTS 2 backend (added 2026-12)
+
+- [x] **Integration** — `tts.py` `BreezeSynthesizer`/`BreezeSpeaker` (HTTP clients for
+      breeze-server, same interface as the Kokoro classes); `--tts-backend breeze` on
+      `server.py` + `chat.py`; `run-breeze-server.sh` (q8_0, Vulkan, port 8137).
+      Model + runtime live in `~/models/breeze-tts-2/` (HoppouAI/Breeze-TTS-2.cpp q8_0
+      GGUF + v0.1.7 prebuilt binaries). The bundled reference clip auto-registers as
+      saved voice `default` (persisted in `~/models/breeze-tts-2/voices/`). Smoke-tested
+      end-to-end on CPU 2026-12-14: health, registration, clone synth, voice-design
+      synth, server boot. Test audio: `experiments/data/breeze/`.
+- [ ] **Listening test** — A/B Breeze vs Kokoro on real assistant replies, then pick the
+      default backend. Samples in `experiments/data/breeze/`; ad-hoc CLI: `~/models/breeze-tts-2/bin/breeze-cli`.
+- [ ] **Cross-sentence prosody consistency** — per-sentence HTTP requests are independent
+      generations, so tone/volume drifted between sentences (open-cascade sounded more
+      consistent: its `BANDS` prompt shaping keeps turns to 1–2 short sentences, and it
+      runs the maker's bf16 PyTorch runtime, not the q8_0 cpp port). Implemented
+      `server.py --tts-mode {auto,sentence,turn}` (2026-12): `auto` = turn for Breeze
+      (whole reply in one HTTP call → breeze-server generates it in one pass, consistent
+      prosody), sentence for Kokoro. **Pending:** live listening test with breeze-server
+      up (needs LLM evicted); if turn-mode latency feels too long, the WS session API
+      (`~/models/breeze-tts-2/bin/docs/websocket.md`) is the middle ground — feed the LLM
+      stream as it arrives, session keeps continuity. Also worth measuring: per-sentence
+      RMS/pitch drift, one-request-vs-per-sentence (extend `experiments/`).
+- [ ] **VRAM coexistence** — q8_0 needs ~4.3GB and stays resident (v0.1.7 has no
+      idle-unload); the voice LLM holds ~12–14GB of the 16GB GPU. Options: run breeze
+      with `--cpu` (~0.35× realtime, works now), evict the LLM before speaking
+      (llama-swap globalTTL / manual stop), or wrap requests in an eviction hook.
+      Decide + document; `--te-cpu` saves ~1GB video memory if it ever gets close.
+- [ ] **GPU latency** — measure time-to-first-audio + realtime factor on the 5070 Ti
+      (upstream claims ~2× realtime on a 3060, <150ms first audio); CPU numbers don't
+      transfer. Needs the LLM evicted (see above).
+- [ ] **Auto-start breeze-server** — `server.py --tts-backend breeze` currently hard-fails
+      with a clear error if breeze-server isn't running (hit this in practice 2026-12-14).
+      Option: spawn `run-breeze-server.sh` from `Brain.__init__` (or a small supervisor)
+      when the port is closed — but only after the VRAM strategy above is decided, since
+      auto-spawning a 4.3GB model process next to a resident LLM is exactly the contention
+      case.
 
 ## Search tool (recency / recall)
 

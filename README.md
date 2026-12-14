@@ -7,14 +7,14 @@ A locally hosted voice assistant built around a fast LLM. Built in small, verifi
 ```
 mic → VAD → STT → LLM → TTS → speaker
    (✅)   (✅)    │          │
-                 │          └── done (Kokoro, whole-response)
+                 │          └── done (Breeze TTS 2, stream mode; Kokoro fallback)
                  └── done (faster-whisper; hands-free or PTT)
 ```
 
-- **LLM**: `qwen4-35b-a3b-gguf-voice` via llama-swap, OpenAI-compatible API at `http://localhost:8001` (voice-optimized def: ctx 32k, no mmproj, n-cpu-moe 40; `--model` overrides, e.g. `gemma4-12b-gguf`)
-- **STT**: faster-whisper `small.en` (done, CPU int8, hands-free + PTT; Parakeet TDT 0.6B v3 = documented upgrade path)
+- **LLM**: `qwen4-35b-a3b-gguf-call` via llama-swap, OpenAI-compatible API at `http://localhost:8001` (64k ctx, `--cpu-moe`, reasoning off — the default for VRAM coexistence with Breeze-GPU; `--model` overrides, e.g. `qwen4-35b-a3b-gguf-voice` or `gemma4-12b-gguf`)
+- **STT**: Parakeet TDT 0.6B v3 via onnx-asr (done, CPU int8, hands-free + PTT; ~0.14 s/utterance, 16× faster than whisper turbo; `STT_MODEL=turbo` falls back to faster-whisper. Quality listening test pending — see TODO.md)
 - **VAD**: Silero VAD v6 (done ✅ — server-side `vad.py`, hands-free live; barge-in ✅ full-duplex)
-- **TTS**: Kokoro-82M (done, CPU, whole-response by default)
+- **TTS**: Breeze TTS 2 (default; `--tts-mode stream` via a separate `breeze-server` process on `:8137`) — Kokoro-82M fallback via `--tts-backend kokoro` (in-process, CPU, whole-response)
 - **Reach**: today = single terminal REPL (`chat.py`). Target = **networked, multi-device** (phones / laptop / desktop / smart speaker on the LAN) — see **`DESIGN.md`**.
 
 ## Current state (steps 1–4: LLM + chat REPL + voice output + push-to-talk input) ✅
@@ -32,13 +32,14 @@ data/results live under `experiments/`.
 | `client.py` | Terminal client: hands-free mic streaming (server-side VAD) + `!` PTT fallback; streamed TTS playback; permissive SSL for the self-signed cert |
 | `chat.py` | Chat engine + REPL: multi-turn, streaming, tool loop via `run_turn()` (used by both REPL and server). Commands: `/quit`, `/reset`, `/prompt`, `/think`, `/voices`. Per-model thinking-flag gate (`ENABLE_THINKING_MODELS`) |
 | `tools.py` | Tool registry (`@tool` decorator): `get_time`, `web_search` (SearXNG), `web_crawl` (Crawl4AI), `get_weather` (Open-Meteo, Rochester MN) |
-| `stt.py` | faster-whisper STT: `transcribe()`, `record_ptt()` (push-to-talk), peak-normalize + beam search; zero-VRAM CPU int8 |
+| `stt.py` | STT: Parakeet TDT 0.6B v3 (onnx-asr) default, faster-whisper fallback (`STT_MODEL`); `transcribe()`, `record_ptt()` (push-to-talk), peak-normalize; zero-VRAM CPU int8 |
 | `vad.py` | Streaming Silero VAD v6 (ONNX) + endpointing state machine: `VadGate.feed(chunk)` → finished utterances for hands-free capture |
-| `tts.py` | Kokoro-82M speaker: `Synthesizer` class (used by server) + sentence queue/REPL playback via sounddevice |
+| `tts.py` | TTS backends: Breeze TTS 2 HTTP/WS clients (`BreezeSynthesizer`/`BreezeSpeaker`, default) + Kokoro-82M (`Synthesizer`/`Speaker`, fallback) |
+| `run-breeze-server.sh` | Starts breeze-server (Breeze TTS 2 q8_0, Vulkan) on `:8137` for `--tts-backend breeze` |
 | `web/index.html` | Browser client (mic capture, barge-in, chat UI) served by `server.py` over the same port as the WS |
 | `system_prompt.txt` | Current best system prompt |
 | `classifier_prompt.txt` | Routing-classifier prompt (HARD/EASY) — decides per message whether to enable thinking |
-| `.venv/` | Python 3.12 venv (uv-managed): kokoro, sounddevice, scipy, numpy, faster-whisper, websockets |
+| `.venv/` | Python 3.12 venv (uv-managed): kokoro, sounddevice, scipy, numpy, onnx-asr, faster-whisper, websockets |
 | `requirements.txt` | Pinned dependencies |
 
 ### Experiments (`experiments/`)
@@ -154,9 +155,40 @@ Tested via `edge_cases.py` (27 single-shot + 3 multi-turn). Handled well: ASR-st
 - **Usage**: `.venv/bin/python chat.py --voice` (default voice: `af_heart`, swap at startup with `--tts-voice`, or interactively with `/voices` — lists the 20 American-English voices, prompts for a pick, speaks a confirmation).
 - Note: system Python is 3.14; kokoro's spacy dep needs ≤3.12, hence the uv-managed `.venv`.
 
-### Voice input (faster-whisper, push-to-talk) ✅
+### Voice output (Breeze TTS 2 — default backend) ✅
 
-- **Model: faster-whisper `small.en`** (CPU, int8). Benchmark on `ab_streaming/` ground truth: **1.5% avg WER, ~12× realtime** (RTF 0.08). Real mic (Logi H340) transcripts clean. Upgrade path: Parakeet TDT 0.6B v3 (6.32% WER, ~3332× RT) if small.en proves insufficient; Nemotron 3.5 ASR Streaming if we go live-mic.
+- **What**: Breeze TTS 2 (BreezeBlue/Breeze-TTS-2, 3B, English + Chinese) via the
+  Breeze-TTS-2.cpp runtime — a separate `breeze-server` process (Vulkan backend,
+  q8_0 GGUF from HoppouAI/Breeze-TTS-2.cpp, ~4.3GB VRAM). Not a llama.cpp model.
+- **Wiring**: `tts.py` `BreezeSynthesizer`/`BreezeSpeaker` are thin HTTP clients with
+  the same interface as the Kokoro classes; `server.py` / `chat.py` take
+  `--tts-backend breeze` (+ `--breeze-url`). Start the server with
+  `run-breeze-server.sh` (default `http://127.0.0.1:8137`).
+- **Synthesis granularity** (`server.py --tts-mode`, default `stream`): `stream` =
+  one Breeze WS session per turn — sentences are fed in as the LLM produces them
+  (streaming first-audio latency) while the session keeps the voice conditioning
+  across pieces (prosody stays continuous, like turn mode); a short silence
+  (`--tts-pause-ms`, default 300) is baked in between pieces. `auto` = **turn**
+  for Breeze (whole reply in one HTTP call) / **sentence** for Kokoro. Force with
+  `--tts-mode sentence|turn|stream`. Trade-off: turn mode's first audio waits for
+  the full LLM output (Breeze still streams audio as it generates, ~2× realtime
+  at q8_0).
+- **Voices**: a registered voice id (clone) or any free-form description (voice design).
+  The bundled 5.36s reference clip auto-registers as the saved voice `default` on first
+  use (persisted in `~/models/breeze-tts-2/voices/`); `/voices` lists registered ids,
+  `/voices <id|description>` switches with a spoken confirmation.
+- **VRAM**: the q8 model stays resident while breeze-server runs (v0.1.7 has no
+  idle-unload), so it contends with the voice LLM on the 16GB GPU — run with `--cpu`
+  when the LLM is resident, or evict the LLM first. CPU: ~0.35× realtime (measured
+  2026-12-14); GPU latency unmeasured (upstream claims ~2× realtime on a 3060).
+- **Status**: integrated + smoke-tested end-to-end on CPU 2026-12-14 (clone + design
+  paths, server boot); listening test vs Kokoro still open (TODO.md).
+
+### Voice input (Parakeet STT, push-to-talk) ✅
+
+- **Model: Parakeet TDT 0.6B v3** (via **onnx-asr**, ONNX int8, CPU; ~0.67 GB, loads in ~1 s, zero VRAM). Non-autoregressive TDT decoder: **~0.14 s per utterance avg** on the 10 real mic clips in `experiments/results/stt_dump/` — vs ~2.25 s for faster-whisper turbo at beam 5 (**16× faster**, ~2.1 s saved per turn). `stt.py` default is `STT_MODEL=parakeet`; `STT_MODEL=turbo` (or any whisper size) falls back to the legacy backend. Weights are cached locally and `HF_HUB_OFFLINE=1` is set, so no HuggingFace network calls.
+  - **Caveat (quality):** A/B vs whisper turbo on those same 10 real clips, the two disagree on 5, and parakeet hallucinated extra words on ~2 (clip 010's transcript was *longer* than the 1.6 s audio; clip 006 came out "Could you s explain…"). Known NEMO/parakeet failure mode on short noisy clips. **Listening test pending (TODO.md)** — until then `STT_MODEL=turbo` is the safe fallback.
+- **Legacy backend: faster-whisper** (`small.en`/`turbo`, CPU int8). `small.en` benchmark on `ab_streaming/` ground truth: **1.5% avg WER, ~12× realtime** (RTF 0.08). Real mic (Logi H340) transcripts clean.
 - **Push-to-talk**: `chat.py --mic` — type `!`, Enter, speak, Enter. `stt.record_ptt()` captures from the pipewire default device (13) at its native rate, resamples to 16kHz, trims trailing silence. The STT model warms in a background thread at startup so the first `!` is fast.
 - **Device gotcha**: raw ALSA `hw:` input devices (e.g. the headset on device 9) xrun under the GIL at small block sizes; the pipewire default (13) is stable (0 overflows) and software-resamples. `--mic-device` overrides.
 - **Interface**: `stt.transcribe()` takes a WAV path or a 16kHz float32 mono ndarray (bypasses faster-whisper's `av.open` file decode, which PyAV 19 broke via a dropped `metadata_errors` kwarg).
@@ -277,7 +309,7 @@ python3 edge_cases.py                  # edge-case interrogation (manual review)
 .venv/bin/python stt.py                             # STT benchmark on ab_streaming/ ground truth (WER + RTF)
 .venv/bin/python stt.py some.wav                    # transcribe a single WAV
 .venv/bin/python mic_test.py --save mic_samples/x.wav   # mic → STT smoke test
-.venv/bin/python server.py --port 8765       # assistant server (multi-client)
+.venv/bin/python server.py --port 8765       # assistant server (multi-client; defaults: breeze TTS stream + -call model — needs breeze-server up)
 .venv/bin/python client.py                   # terminal client (--name desk, --mic for PTT)
 # web client: the server serves web/index.html over HTTPS on the SAME port as the WS.
 #   open https://<server-ip>:8765/ on a phone/laptop (the LAN IP is printed on startup).
