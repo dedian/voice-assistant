@@ -14,6 +14,7 @@ mic → VAD → STT → LLM → TTS → speaker
 - **LLM**: `qwen4-35b-a3b-gguf-call` via llama-swap, OpenAI-compatible API at `http://localhost:8001` (64k ctx, `--cpu-moe`, reasoning off — the default for VRAM coexistence with Breeze-GPU; `--model` overrides, e.g. `qwen4-35b-a3b-gguf-voice` or `gemma4-12b-gguf`)
 - **STT**: Parakeet TDT 0.6B v3 via onnx-asr (done, CPU int8, hands-free + PTT; ~0.14 s/utterance, 16× faster than whisper turbo; `STT_MODEL=turbo` falls back to faster-whisper. Quality listening test pending — see TODO.md)
 - **VAD**: Silero VAD v6 (done ✅ — server-side `vad.py`, hands-free live; barge-in ✅ full-duplex)
+- **Wake word**: STT-based fuzzy match on "hey <name>" (done ✅ 2026-12 — `wake.py`; gates hands-free mode, per-client follow-up window; `--no-wake` to disable)
 - **TTS**: Breeze TTS 2 (default; `--tts-mode stream` via a separate `breeze-server` process on `:8137`) — Kokoro-82M fallback via `--tts-backend kokoro` (in-process, CPU, whole-response)
 - **Reach**: today = single terminal REPL (`chat.py`). Target = **networked, multi-device** (phones / laptop / desktop / smart speaker on the LAN) — see **`DESIGN.md`**.
 
@@ -30,7 +31,7 @@ data/results live under `experiments/`.
 |---|---|
 | `server.py` | Networked assistant server: WebSocket + HTTPS on one port (8765), serves `web/index.html`, TLS by default (`--no-tls` to disable) |
 | `client.py` | Terminal client: hands-free mic streaming (server-side VAD) + `!` PTT fallback; streamed TTS playback; permissive SSL for the self-signed cert |
-| `chat.py` | Chat engine + REPL: multi-turn, streaming, tool loop via `run_turn()` (used by both REPL and server). Commands: `/quit`, `/reset`, `/prompt`, `/think`, `/voices`. Per-model thinking-flag gate (`ENABLE_THINKING_MODELS`) |
+| `chat.py` | Chat engine + REPL: multi-turn, streaming, tool loop via `run_turn()` (used by both REPL and server). Commands: `/quit`, `/reset`, `/prompt`, `/voices` |
 | `tools.py` | Tool registry (`@tool` decorator): `get_time`, `web_search` (SearXNG), `web_crawl` (Crawl4AI), `get_weather` (Open-Meteo, Rochester MN) |
 | `stt.py` | STT: Parakeet TDT 0.6B v3 (onnx-asr) default, faster-whisper fallback (`STT_MODEL`); `transcribe()`, `record_ptt()` (push-to-talk), peak-normalize; zero-VRAM CPU int8 |
 | `vad.py` | Streaming Silero VAD v6 (ONNX) + endpointing state machine: `VadGate.feed(chunk)` → finished utterances for hands-free capture |
@@ -38,7 +39,7 @@ data/results live under `experiments/`.
 | `run-breeze-server.sh` | Starts breeze-server (Breeze TTS 2 q8_0, Vulkan) on `:8137` for `--tts-backend breeze` |
 | `web/index.html` | Browser client (mic capture, barge-in, chat UI) served by `server.py` over the same port as the WS |
 | `system_prompt.txt` | Current best system prompt |
-| `classifier_prompt.txt` | Routing-classifier prompt (HARD/EASY) — decides per message whether to enable thinking |
+| `classifier_prompt.txt` | Retired HARD/EASY routing prompt (classifier removed 2026-12) — kept for the `classify_ab.py` history |
 | `.venv/` | Python 3.12 venv (uv-managed): kokoro, sounddevice, scipy, numpy, onnx-asr, faster-whisper, websockets |
 | `requirements.txt` | Pinned dependencies |
 
@@ -129,11 +130,11 @@ Tested whether the bigger MoE models beat the current model on general-knowledge
 
 **Caveat:** 42 single-answer factual-recall questions test "does it know the fact," not reasoning, nuance, or long-tail domains (medicine, law, recent events).
 
-### Reasoning on demand (auto-routed) ✅
+### Reasoning — always on, low effort (classifier removed 2026-12)
 
-`gemma4-12b-gguf` and `gemma4-12b-gguf-noreasoning` are the **same weights** — the only difference is a server flag. The chat template gates thinking on a single boolean, exposed per-request as `chat_template_kwargs: {"enable_thinking": bool}`. So **one model handles everything**: `enable_thinking: false` → fast one-pass answer (~0.17s); `true` → thinks first (thinking streams as `reasoning_content`, excluded from the spoken answer, ~4.5s on hard questions). No model swap, so thinking costs only the thinking itself.
+The assistant's default model `qwen4-35b-a3b-gguf-call` runs with reasoning **always on at low effort**, set **server-side** in the llama-swap config (`--reasoning-effort low --reasoning-budget 1024 --reasoning-preserve`). There is no per-request thinking knob for qwen4 (its template rejects `enable_thinking`), so the old HARD/EASY classifier only ever decided whether a bridge phrase was spoken — it was removed along with the `/think` command and the spoken think-bridge. The model now thinks a little on every message; the reply just follows a short silence. `TOOL_PHRASE` ("Let me look that up.") for tool rounds is unchanged. Live check: `experiments/live_call_check.py`.
 
-`chat.py` auto-routes each message: a fast **classifier** call (`classifier_prompt.txt`, ~0.06s) labels the question HARD or EASY, and only HARD questions get `enable_thinking: true`. When it thinks, it signals — **spoken** with voice on (async, plays during the think) or printed with voice off. The phrase is **question-relevant**: the classifier generates a 5–7-word bridge matched to the problem type ("Let me work through that math.", "Let me do that conversion.", "Let me think the steps through."), falling back to the static "Let me think about that." if the model's phrase is missing or too long. `/think` is a force override (think on every message). The classifier is tracked by `classify_ab.py`: **20/20** on a balanced set, and it fails open (EASY) on error so a hiccup never blocks the answer. A reactive layer (re-think if a cold answer wobbles) remains a possible later refinement.
+_History (gemma era): this used to be "reasoning on demand" — `gemma4-12b-gguf` and `-noreasoning` are the same weights, thinking gated per-request via `chat_template_kwargs: {"enable_thinking": bool}` (false → ~0.17 s one-pass; true → thinks first, streamed as `reasoning_content` and excluded from the spoken answer). `chat.py` auto-routed each message with a fast classifier call (`classifier_prompt.txt`) labeling HARD/EASY, and spoke a question-relevant bridge phrase when it thought. The classifier scored 20/20 in `classify_ab.py` and failed open (EASY) on error. All of that is gone with the classifier removal; the prompt file is kept for the harness history._
 
 ### Known caveats
 
@@ -194,6 +195,7 @@ Tested via `edge_cases.py` (27 single-shot + 3 multi-turn). Handled well: ASR-st
 - **Interface**: `stt.transcribe()` takes a WAV path or a 16kHz float32 mono ndarray (bypasses faster-whisper's `av.open` file decode, which PyAV 19 broke via a dropped `metadata_errors` kwarg).
 - **Verified end-to-end**: mic → STT → LLM (stream) → Kokoro TTS. Real speech transcribed accurately, replies spoken.
 - **Hands-free (VAD)** ✅ (2026-12): `vad.py` — Silero VAD v6 (ONNX) + endpointing (trailing silence 700 ms, min speech 250 ms, max utterance 15 s, 200 ms pre-roll). Clients stream raw mic as `chunk` messages; the server runs one lazy `VadGate` per connection (text-only clients never pay for the model). Half-duplex: clients gate the mic while own TTS plays / own turn is in flight. Self-echo guard drops mic-heard assistant audio (`deduped reason=echo`, word containment vs the last spoken turn). `!` / 🎤 PTT stays as fallback. Verified mic-free: `experiments/test_vad.py` (4/4) + `experiments/test_handsfree_e2e.py` (streamed TTS speech → STT → tool → reply; echo of the assistant's own utterance dropped). Params to re-tune by ear on real mic audio.
+- **Wake word gating** ✅ (2026-12): `wake.py` fuzzy-matches the STT transcript for "hey <name>" (default *betty*) so ambient noise / TV / room conversation never reaches the LLM. Positional rule (name must start the utterance or follow a lead-in — "hey"/"ok"/…) is the false-positive guard: fuzzy ratio alone can't tell *petty* from *bedty*. Hands-free (`chunk`) utterances only proceed with a wake phrase or inside a **per-client follow-up window** (default 10 s, re-armed per utterance + on wake-turn completion, hard-capped 60 s); the wake phrase is stripped before the LLM sees it. Wake-only ("hey betty") → "Yes?" earcon + window opens (with an echo guard so the client doesn't re-trigger on its own earcon). Barge-in is gated too: mid-turn, only wake/window speech cancels. Typed text and `!`/🎤 PTT bypass the gate entirely. Ignored utterances → `{"type":"ignored"}` + `[wake] ignored` server log (tuning signal). Flags: `--wake-name`, `--wake-aliases` (known STT mis-hearings — parakeet heard clean TTS "Hey Betty" as "Hey Baddie"), `--followup-seconds`, `--no-wake`. Mic-free test: `experiments/test_wake_gating.py`.
 - **Barge-in (full-duplex interruption)** ✅ (2026-12): the assistant can be interrupted mid-reply, by voice or by the ⏹ stop button. Wire additions: client→server `{"type":"stop"}` cancels the in-flight turn; server→client `{"type":"interrupted"}` flushes queued audio (always followed by `done`). Server side: `chat.run_turn()`/`stream_reply()` take a zero-arg `cancel` predicate (checked between SSE deltas and between tool dispatches; returns the PARTIAL text instead of raising), the TTS worker drops unsent sentences (checked before and after synthesis), and the partial reply stays in conversation history. Any genuine (non-echo) utterance during a turn auto-barges-in — the self-echo guard is what distinguishes an interruption from hearing itself. Browser client: mic stays live during generation/playback with `echoCancellation` AEC suppressing the assistant's own voice. Verified: `experiments/test_bargein_e2e.py` (voice barge-in + explicit stop + recovery turn).
 
 ### Prosody tuning (LLM audio judge) ✅
@@ -310,6 +312,8 @@ python3 edge_cases.py                  # edge-case interrogation (manual review)
 .venv/bin/python stt.py some.wav                    # transcribe a single WAV
 .venv/bin/python mic_test.py --save mic_samples/x.wav   # mic → STT smoke test
 .venv/bin/python server.py --port 8765       # assistant server (multi-client; defaults: breeze TTS stream + -call model — needs breeze-server up)
+.venv/bin/python server.py --wake-name betty --wake-aliases baddie --followup-seconds 10   # wake-word gating (on by default for hands-free)
+.venv/bin/python server.py --no-wake         # old always-on behavior: every hands-free utterance reaches the LLM
 .venv/bin/python client.py                   # terminal client (--name desk, --mic for PTT)
 # web client: the server serves web/index.html over HTTPS on the SAME port as the WS.
 #   open https://<server-ip>:8765/ on a phone/laptop (the LAN IP is printed on startup).

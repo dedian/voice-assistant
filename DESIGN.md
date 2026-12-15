@@ -52,7 +52,7 @@ The part that would normally be the hard rewrite is already in the right shape:
 | Concurrency | n/a (one user) | **one shared conversation**, single-user; light LLM request queue |
 | Reach | `localhost` only | `assistant.local` (mDNS) on the LAN |
 
-**Decision:** the **server does the heavy lifting** (VAD → STT → classifier → LLM →
+**Decision:** the **server does the heavy lifting** (VAD → STT → LLM →
 tools → TTS); clients only capture audio and play audio. Rationale:
 - Phones don't want to run `faster-whisper` + Kokoro locally (CPU/battery).
 - LAN bandwidth is free (16 kHz mono PCM ≈ 320 KB/s per direction — trivial on a home network).
@@ -109,8 +109,21 @@ This matches the project's "small, verifiable steps" ethos. No big-bang rewrite.
   > server-side behind a `chunk` wire message; clients stream the mic (`client.py --mic` monitor,
   > `web/index.html` 👂 toggle), half-duplex gated; self-echo guard drops mic-heard assistant audio
   > (`deduped reason=echo`). `!`/🎤 PTT kept as fallback. Mic-free tests: `experiments/test_vad.py`,
-  > `experiments/test_handsfree_e2e.py`. Wake word / barge-in (Phase 2, reference-signal AEC) still
-  > later; VAD params to re-tune by ear on real mic audio.
+  > `experiments/test_handsfree_e2e.py`. Barge-in (Phase 2) done; VAD params to re-tune by ear on
+  > real mic audio.
+  >
+  > **STATUS (2026-12): wake word implemented — STT-based, not openWakeWord.** `wake.py` fuzzy-matches
+  > the STT transcript for "hey <name>" (default *betty*; positional rule: name must start the
+  > utterance or follow a lead-in — "hey"/"ok"/… — which is what keeps one-substitution-away words
+  > like *petty* from firing). Hands-free (`chunk`) utterances only reach the LLM with a wake phrase
+  > or inside a **per-client follow-up window** (default 10 s, re-armed per utterance, hard-capped
+  > 60 s); the wake phrase is stripped before the LLM sees it. Wake-only ("hey betty") → "Yes?"
+  > earcon + window opens; a targeted guard drops the earcon's own echo. Barge-in is gated too:
+  > mid-turn, only wake/window speech cancels. Typed text and `!`/🎤 PTT bypass the gate. Flags:
+  > `--wake-name`, `--wake-aliases` (known STT mis-hearings, e.g. `baddie`), `--followup-seconds`,
+  > `--no-wake` (old always-on behavior). Ignored utterances → `{"type":"ignored"}` + server log
+  > (`[wake] ignored`) for tuning. Mic-free test: `experiments/test_wake_gating.py`.
+  > openWakeWord remains an optional always-on pre-filter if noise-induced false wakes appear.
 
 Each stage is a checkpoint you can live with. Stage 1 alone already delivers "assistant on my phone."
 
@@ -123,7 +136,7 @@ Each stage is a checkpoint you can live with. Stage 1 alone already delivers "as
 | **Transport** | **WebSocket** | bidirectional, streaming, simple over LAN. WebRTC only if we need its built-in AEC / jitter buffer / NAT traversal (we have our own AEC plan; LAN has no NAT). Raw PCM 16 kHz on the wire; add Opus only if bandwidth/latency demands. |
 | **Server** | **Python** (same venv), `websockets` or FastAPI+uvicorn | one ecosystem with STT/TTS/LLM. A Go/Rust audio gateway is an option if Python's GIL/event-loop ever shows up, but not needed on a LAN. |
 | **Clients (near-term)** | **terminal client** (text, like current REPL) + **web client** (simple website, browser on phone/laptop) | both thin WebSocket clients; terminal runs on the server box, web is no-install. |
-| **Wake word** | **openWakeWord** (open source, runs on Pi) when we do hands-free | Porcupine (Picovoice) is the commercial alt. Held until Stage 3. |
+| **Wake word** | **STT-based fuzzy match** on "hey <name>" (`wake.py`), *not* a dedicated model | No new model/training; the name is just a string (trivially renameable); reuses the existing STT + dedup machinery. openWakeWord/Porcupine ship fixed phrases and would need custom training for "Betty"; kept as an optional always-on pre-filter if false wakes appear. Implemented 2026-12. |
 | **Smart speaker** | **held** — OVOS / Home Assistant Voice (proven, heavy) **vs** thin custom speaker client | future client; decide when we get there. |
 | **Auth / discovery** | **mDNS** (Zeroconf) + a **shared token** | LAN-only, not internet-facing; token stops random devices on the subnet. |
 
@@ -142,8 +155,9 @@ Each stage is a checkpoint you can live with. Stage 1 alone already delivers "as
 - **Concurrency** is lighter than it first looks: **single-user**, so the LLM queue is short. The real
   wrinkle is the **multi-mic case** (a small house → several mics may catch the same utterance):
   process one turn at a time and dedup near-identical transcripts.
-- **The two-tier classifier** adds an extra LLM round-trip per turn — a real cost in the
-  latency-sensitive networked path. Revisit whether it earns its latency there.
+- ~~**The two-tier classifier** added an extra LLM round-trip per turn — a real cost in the
+  latency-sensitive networked path.~~ **Resolved 2026-12: the HARD/EASY classifier was removed**
+  (reasoning is always-on low-effort, server-side, on the `-call` model); the round-trip is gone.
 
 ---
 
@@ -156,7 +170,6 @@ Rough, single-user, LAN, server-side STT/TTS. Dominated by the two LLM hops + ST
 | Mic + VAD gate | 50–100 ms |
 | LAN up | 5–15 ms |
 | STT (parakeet tdt 0.6b v3 int8, CPU; ~0.14 s/utterance avg) | 100–250 ms |
-| Classifier (LLM call) | 200–500 ms |
 | LLM time-to-first-token | 300–800 ms |
 | TTS first chunk (streaming, first sentence) | 200–500 ms |
 | LAN down + speaker | 30–70 ms |
@@ -168,8 +181,9 @@ on the same 10 clips (16x faster). Override with `STT_MODEL=turbo` to fall back.
 hallucinated extra words on ~2 of 10 real clips in A/B — needs a listening test before it's trusted
 (see TODO.md).
 
-Lever: streaming TTS gets the first word out as soon as the first sentence is generated; dropping or
-caching the classifier shaves 200–500 ms.
+Lever: streaming TTS gets the first word out as soon as the first sentence is generated. (The
+classifier row was removed from this budget in 2026-12 when the HARD/EASY routing was dropped —
+it had cost 200–500 ms per turn.)
 
 ---
 
@@ -194,7 +208,8 @@ caching the classifier shaves 200–500 ms.
 
 - **Polished phone UX** (native-feel, hands-free) — for now the phone just uses the **web client**.
 - **Smart speaker** — OVOS / Home Assistant Voice vs a thin custom speaker client; decide when we get there.
-- **Wake word** (openWakeWord) — with hands-free; not needed for a push-to-talk button.
+- **Wake word** — done 2026-12, STT-based (`wake.py`); openWakeWord only as an optional
+  always-on pre-filter if noise false-wakes appear. Not needed for a push-to-talk button.
 
 ---
 

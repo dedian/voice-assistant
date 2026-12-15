@@ -30,7 +30,7 @@ Wire protocol (JSON over WebSocket):
     {"type":"chunk","data":<b64 float32 mono>,"sample_rate":<int, optional>}
         hands-free mic stream; server-side Silero VAD + endpointing (vad.py)
         turns it into whole utterances, handled like push-to-talk audio
-    {"type":"cmd","cmd":"/reset|/prompt|/think|/voices","args":"..."}
+    {"type":"cmd","cmd":"/reset|/prompt|/voices","args":"..."}
     {"type":"stop"}                           barge-in: cancel the in-flight turn
                                               (LLM stream + queued TTS) and flush
                                               this client's audio; replies with
@@ -46,7 +46,12 @@ Wire protocol (JSON over WebSocket):
         streams, so a turn may deliver several audio chunks in order.
     {"type":"heard","text":"...","elapsed":0.3,"origin":"...","name":"..."}
     {"type":"deduped","text":"...","reason":"duplicate|echo"}
-        dropped as a multi-mic duplicate or as the assistant's own voice
+        dropped as a multi-mic duplicate, as the assistant's own voice, or as
+        an echo of the wake earcon ("Yes?")
+    {"type":"ignored","text":"...","reason":"no-wake"}
+        hands-free utterance with no wake phrase ("hey betty") outside the
+        per-client follow-up window — not addressed to the assistant, never
+        reaches the LLM (see wake.py; --no-wake disables)
     {"type":"tool","name":"..."}
     {"type":"cmd_reply","text":"..."}
     {"type":"busy"}                           queue full, turn dropped
@@ -98,6 +103,7 @@ from websockets.http11 import Response
 import chat
 import vad
 from stt import get_model, transcribe
+from wake import WakeMatcher
 from tts import (BREEZE_URL, BreezeSynthesizer, BreezeWSSession, SAMPLE_RATE,
                  Synthesizer, VOICES)
 
@@ -210,9 +216,22 @@ def process_request(connection, request):
     Token auth (when enabled) gates the WebSocket handshake only (?token=...;
     the static page is harmless without it). Returning None lets the handshake
     continue.
+
+    Origin check: WebSockets bypass CORS, so without this ANY webpage a client
+    visits could open wss://<box>:8765/ and drive the assistant. Browsers
+    always send Origin on WS handshakes; native clients (client.py) don't.
+    We require the Origin's host:port to match the Host header (i.e. same
+    origin); anything else is rejected with 403.
     """
     if request.headers.get("Upgrade", "").lower() != "websocket":
         return _serve_static(connection, request)
+    origin = request.headers.get("Origin")
+    if origin is not None:
+        origin_host = urlparse(origin).netloc
+        if origin_host != request.headers.get("Host", ""):
+            print(f"[ws] rejected cross-site origin {origin!r}", flush=True)
+            return _http_response(403, "text/plain; charset=utf-8",
+                                  b"forbidden: cross-site origin\n")
     if TOKEN is not None:
         qs = parse_qs(urlparse(request.path).query)
         if (qs.get("token") or [None])[0] != TOKEN:
@@ -235,6 +254,7 @@ class Job:
     text: str = ""
     cmd: str = ""
     args: str = ""
+    hands_free: bool = False   # arrived via the hands-free mic path (wake-gated)
 
 
 class Brain:
@@ -251,15 +271,18 @@ class Brain:
     DEDUP_RATIO = 0.85     # fuzzy-match threshold for multi-mic dedup
     ECHO_RATIO = 0.75      # word-overlap vs last spoken turn that counts as echo
     HISTORY_TAIL = 20      # non-system messages sent to a late joiner
+    WAKE_HARD_CAP = 60.0   # a follow-up window never lives longer than this,
+                           # however many in-window utterances re-arm it
+    EARCON_ECHO_WINDOW = 5.0  # seconds an earcon stays "recent" for echo drops
 
     def __init__(self, voice="af_heart", tts_device="auto", model="qwen4-35b-a3b-gguf-voice",
                  tts_backend="kokoro", breeze_url=BREEZE_URL, tts_mode="auto",
-                 tts_pause_ms=300):
+                 tts_pause_ms=300, wake_name="betty", followup_seconds=10.0,
+                 wake_enabled=True, wake_aliases=()):
         chat.MODEL = model
         self.model = model
         self.system = chat.build_system(open(chat.SYSTEM_PROMPT_FILE).read().strip())
         self.messages = [{"role": "system", "content": self.system}]
-        self.think = False
         if tts_backend == "breeze":
             # Kokoro voice names mean nothing to Breeze — fall back to its
             # default (the registered reference-clip voice) unless a Breeze
@@ -284,6 +307,13 @@ class Brain:
         self.tts_mode = tts_mode
         self.tts_backend = tts_backend
         self.tts_pause_ms = tts_pause_ms
+        # Wake-word gating (hands-free only): "Hey Betty" opens a per-client
+        # follow-up window during which utterances reach the LLM without the
+        # wake phrase. --no-wake restores the old always-on behavior.
+        self.wake = WakeMatcher(wake_name, aliases=wake_aliases) if wake_enabled else None
+        self.followup_seconds = followup_seconds
+        self._wake_windows: dict[str, tuple[float, float]] = {}  # client -> (opened, expires)
+        self._earcons: list[tuple[float, str]] = []  # (monotonic, earcon text) recently spoken
         threading.Thread(target=get_model, daemon=True).start()  # warm STT in bg
         # Stage 2 state
         self.clients: dict[str, Client] = {}
@@ -358,6 +388,65 @@ class Brain:
         self.recent.append((now, text))
         return False
 
+    # --- wake-word gating (hands-free) --------------------------------------
+
+    def _wake_window_open(self, client: Client) -> bool:
+        """True if this client is inside its follow-up window (no wake needed)."""
+        win = self._wake_windows.get(client.id)
+        return win is not None and time.monotonic() < win[1]
+
+    def _wake_window_start(self, client: Client):
+        """Open a fresh follow-up window (wake phrase heard, or wake-initiated
+        turn finished). Resets the hard cap: a new window, new 60 s budget."""
+        now = time.monotonic()
+        self._wake_windows[client.id] = (now, now + self.followup_seconds)
+
+    def _wake_window_renew(self, client: Client):
+        """Extend an open window (in-window utterance, or turn completion).
+
+        Capped at WAKE_HARD_CAP from the window's original start so continuous
+        background chatter can't keep the window open forever.
+        """
+        win = self._wake_windows.get(client.id)
+        if win is None:
+            self._wake_window_start(client)
+            return
+        now = time.monotonic()
+        expires = min(now + self.followup_seconds, win[0] + self.WAKE_HARD_CAP)
+        self._wake_windows[client.id] = (win[0], max(expires, now))
+
+    def _wake_window_close(self, client: Client):
+        self._wake_windows.pop(client.id, None)
+
+    async def _earcon(self, client: Client, text: str = "Yes?"):
+        """Short spoken confirmation that the wake phrase landed (wake-only
+        utterance). Sent as ordinary TTS audio to the origin client."""
+        loop = asyncio.get_running_loop()
+        audio = await loop.run_in_executor(None, lambda: self.synth.synthesize(text))
+        await self._send(client, {"type": "audio", "data": _b64(audio),
+                                  "sample_rate": SAMPLE_RATE})
+        self._earcons.append((time.monotonic(), text))
+        print(f"[wake] earcon {text!r} -> {client.name}", flush=True)
+
+    def _is_earcon_echo(self, text: str) -> bool:
+        """True if the transcript is what we just said as an earcon ("Yes?").
+
+        The mic can hear the earcon from the device's own speaker (no AEC
+        yet, and the web client streams continuously through playback); a
+        short transcript matching a recent earcon is that echo, not a turn.
+        """
+        now = time.monotonic()
+        self._earcons = [(t, s) for (t, s) in self._earcons
+                         if now - t <= self.EARCON_ECHO_WINDOW]
+        words = [w for w in re.findall(r"[a-z0-9']+", text.lower()) if len(w) > 1]
+        if not words:
+            return False
+        for _, earcon in self._earcons:
+            ew = [w for w in re.findall(r"[a-z0-9']+", earcon.lower()) if len(w) > 1]
+            if words == ew or (len(words) == 1 and words[0] in ew):
+                return True
+        return False
+
     def _is_self_echo(self, text: str) -> bool:
         """True if the transcript is mostly what the assistant just spoke.
 
@@ -382,8 +471,16 @@ class Brain:
 
     # --- captured utterance (PTT or VAD endpoint) ---------------------------
 
-    async def handle_utterance(self, client: Client, audio: np.ndarray, loop):
-        """STT one captured utterance; dedup; submit as a text turn."""
+    async def handle_utterance(self, client: Client, audio: np.ndarray, loop,
+                               hands_free: bool = False):
+        """STT one captured utterance; wake-gate (hands-free); dedup; submit.
+
+        hands_free=True (the `chunk` path) additionally applies wake-word
+        gating: the utterance must contain the wake phrase ("hey betty", fuzzy)
+        or arrive inside the client's follow-up window, or it is dropped
+        (`ignored`) without reaching the LLM — and without triggering barge-in.
+        Typed text and PTT audio bypass the gate entirely.
+        """
         heard, elapsed, _dur = await loop.run_in_executor(None, transcribe, audio)
         heard = heard.strip()
         print(f"[stt] {elapsed:.2f}s: {heard!r} (from {client.name})", flush=True)
@@ -391,6 +488,42 @@ class Brain:
                                   "elapsed": round(elapsed, 2),
                                   **self._origin(client)})
         if not heard:
+            await self._send(client, {"type": "done", **self._origin(client)})
+            return
+        if hands_free and self.wake is not None:
+            in_window = self._wake_window_open(client)
+            matched = self.wake.matches(heard)
+            if in_window:
+                self._wake_window_renew(client)   # conversation continues
+            if matched:
+                # Strip the wake phrase whether we were woken or already in
+                # the window — the LLM never sees "hey betty".
+                heard = self.wake.strip(heard)
+                if not in_window:
+                    self._wake_window_start(client)
+                if not heard:
+                    # Wake phrase alone ("Hey Betty"): confirm we're listening
+                    # and wait for the actual request.
+                    await self._earcon(client)
+                    await self._send(client, {"type": "done", **self._origin(client)})
+                    return
+            elif not in_window:
+                # Not addressed to us: background noise / conversation.
+                # Dropped BEFORE dedup so noise transcripts never pollute the
+                # dedup history, and before barge-in so TV/conversation can't
+                # cancel an in-flight turn.
+                print(f"[wake] ignored (no wake phrase): {heard[:50]!r} "
+                      f"(from {client.name})", flush=True)
+                await self._send(client, {"type": "ignored", "text": heard,
+                                          "reason": "no-wake",
+                                          **self._origin(client)})
+                await self._send(client, {"type": "done", **self._origin(client)})
+                return
+        if hands_free and self._is_earcon_echo(heard):
+            print(f"[wake] dropped earcon echo: {heard[:50]!r} (from {client.name})",
+                  flush=True)
+            await self._send(client, {"type": "deduped", "text": heard,
+                                      "reason": "echo"})
             await self._send(client, {"type": "done", **self._origin(client)})
             return
         if self._is_duplicate(heard):
@@ -409,7 +542,7 @@ class Brain:
             await self._send(client, {"type": "done", **self._origin(client)})
             return
         self._trigger_barge_in(client, heard)
-        await self.submit(Job("text", client, text=heard))
+        await self.submit(Job("text", client, text=heard, hands_free=hands_free))
 
     def _trigger_barge_in(self, client: Client, heard: str):
         """Cancel the in-flight turn if a genuine new utterance arrives mid-turn.
@@ -462,24 +595,13 @@ class Brain:
         origin = self._origin(client)
         self._cancel.clear()  # fresh turn: a previous barge-in must not abort this one
         self._spoken = []   # reset the echo-guard reference for this turn
+        hist_mark = len(self.messages)  # truncate point if the turn errors mid-way
         self.messages.append({"role": "user", "content": job.text})
         await self._broadcast({"type": "user", "text": job.text, **origin})
-
-        route, phrase = await loop.run_in_executor(None, lambda: chat.classify(job.text))
-        if self.think:
-            chat.ENABLE_THINKING, phrase = True, None
-        else:
-            chat.ENABLE_THINKING = (route == "HARD")
 
         def send_sync(payload):
             # Called from the worker thread running the turn below.
             asyncio.run_coroutine_threadsafe(self._broadcast(payload), loop).result()
-
-        if chat.ENABLE_THINKING:
-            say = phrase or chat.THINK_PHRASE
-            self._spoken.append(say)
-            await self._speak(client, say, loop)
-            await self._broadcast({"type": "text", "text": say + " ", **origin})
 
         def on_token(tok):
             send_sync({"type": "text", "text": tok, **origin})
@@ -547,6 +669,12 @@ class Brain:
                 return
             piece = 0
             ended = False
+            ended_at = 0.0
+            # Wall-clock cap waiting for the session's "done" message: if
+            # breeze-server wedges (it has a history of WS trouble), this loop
+            # would otherwise spin forever, tts_thread.join would never return,
+            # and the single FIFO worker would deadlock every client.
+            done_timeout = 120.0
             try:
                 while True:
                     if self._cancel.is_set():
@@ -563,6 +691,11 @@ class Brain:
                         if parts_done.is_set():
                             sess.end()
                             ended = True
+                            ended_at = time.monotonic()
+                    elif time.monotonic() - ended_at > done_timeout:
+                        print(f"[server] breeze WS session never finished "
+                              f"({done_timeout:.0f}s after end); closing", flush=True)
+                        break
                     try:
                         msg = sess.recv(timeout=0.1)
                     except TimeoutError:
@@ -601,9 +734,11 @@ class Brain:
             tts_thread = threading.Thread(target=tts_worker, daemon=True)
         tts_thread.start()
 
-        def on_tool():
+        def on_tool(spoke=False):
             if self._cancel.is_set():
                 return
+            if spoke:
+                return  # model narrated its own steps this round; no canned bridge
             self._spoken.append(chat.TOOL_PHRASE)
             audio = self.synth.synthesize(chat.TOOL_PHRASE)  # blocking, in worker thread
             asyncio.run_coroutine_threadsafe(
@@ -617,7 +752,11 @@ class Brain:
                                             on_tool=on_tool, on_token=on_token,
                                             cancel=self._cancel.is_set))
         except Exception as e:
-            self.messages.pop()  # drop the user turn on error
+            # Truncate everything this turn added — the user message AND any
+            # assistant/tool rows a failed run_turn left behind. A bare pop()
+            # could leave orphaned tool_calls (or tool rows without a parent)
+            # in the shared history.
+            del self.messages[hist_mark:]
             parts_done.set()  # stream mode: unblock the worker even on error
             tts_q.put(None)
             await loop.run_in_executor(None, tts_thread.join)
@@ -641,12 +780,22 @@ class Brain:
             await self._send(client, {"type": "done", **origin})
             print(f"[turn] {client.name}: {job.text[:50]!r} -> INTERRUPTED "
                   f"({len(partial)} chars kept)", flush=True)
+            if job.hands_free and self.wake is not None:
+                self._wake_window_start(client)
             return
         self.messages.append({"role": "assistant", "content": reply or ""})
         self._spoken.append(reply or "")
         await self._send(client, {"type": "done", **origin})
         print(f"[turn] {client.name}: {job.text[:50]!r} -> {len(reply or '')} chars",
               flush=True)
+        # Wake-initiated turns re-open the client's follow-up window when the
+        # reply finishes, so the next utterance continues the conversation
+        # without another "Hey Betty" (per-client: other devices still need it).
+        # A FRESH window (not a renew): the hard cap is measured from the
+        # window's start, so renewing would let a long turn (news lookup +
+        # read-out > 60 s) cap the renewal into the past and strand the user.
+        if job.hands_free and self.wake is not None:
+            self._wake_window_start(client)
 
     async def _cmd(self, job: Job):
         client = job.client
@@ -658,11 +807,6 @@ class Brain:
             await self._send(client, {"type": "cmd_reply", "text": "(history cleared)"})
         elif cmd == "/prompt":
             await self._send(client, {"type": "cmd_reply", "text": self.system})
-        elif cmd == "/think":
-            self.think = not self.think
-            state = ("ON (force reasoning every message)" if self.think
-                     else "off (auto-route)")
-            await self._send(client, {"type": "cmd_reply", "text": f"thinking: {state}"})
         elif cmd == "/voices":
             if args and self.synth.accepts_voice(args):
                 self.synth.set_voice(args)
@@ -704,38 +848,56 @@ async def handle_client(ws, brain: Brain, client: Client):
                 msg = json.loads(raw)
             except json.JSONDecodeError:
                 continue
-            t = msg.get("type")
-            if t == "text":
-                user = (msg.get("text") or "").strip()
-                if user:
-                    brain._trigger_barge_in(client, user)
-                    await brain.submit(Job("text", client, text=user))
-            elif t in ("audio", "chunk"):
-                audio = np.frombuffer(base64.b64decode(msg["data"]), np.float32)
-                sr = int(msg.get("sample_rate", 16000))
-                if sr != 16000:
-                    audio = _resample_to_16k(audio, sr)
-                    print(f"[client] resampled {sr}Hz -> 16000Hz ({len(audio)} samples)",
-                          flush=True)
-                if t == "audio":
-                    await brain.handle_utterance(client, audio, loop)
-                else:
-                    # Hands-free: per-connection VAD gate yields whole utterances.
-                    if gate is None:
-                        gate = vad.VadGate()
-                    for utt in gate.feed(audio):
-                        await brain.handle_utterance(client, utt, loop)
-            elif t == "cmd":
-                await brain.submit(Job("cmd", client, cmd=msg.get("cmd", ""),
-                                       args=(msg.get("args") or "").strip()))
-            elif t == "stop":
-                # Barge-in / stop: cancel the in-flight turn (LLM stream + queued
-                # TTS) and flush this client's audio buffer.
-                await brain.interrupt(client)
+            try:
+                t = msg.get("type")
+                if t == "text":
+                    user = (msg.get("text") or "").strip()
+                    if user:
+                        brain._trigger_barge_in(client, user)
+                        await brain.submit(Job("text", client, text=user))
+                elif t in ("audio", "chunk"):
+                    audio = np.frombuffer(base64.b64decode(msg["data"]), np.float32)
+                    sr = int(msg.get("sample_rate", 16000))
+                    if sr != 16000:
+                        audio = _resample_to_16k(audio, sr)
+                        print(f"[client] resampled {sr}Hz -> 16000Hz ({len(audio)} samples)",
+                              flush=True)
+                    if t == "audio":
+                        await brain.handle_utterance(client, audio, loop)
+                    else:
+                        # Hands-free: per-connection VAD gate yields whole
+                        # utterances, then wake-word gating ("hey betty" /
+                        # follow-up window). feed() runs in the executor so
+                        # Silero inference doesn't block the event loop (the
+                        # async-for processes one message at a time, so the
+                        # gate is never fed concurrently).
+                        if gate is None:
+                            gate = vad.VadGate()
+                        utterances = await loop.run_in_executor(None, gate.feed, audio)
+                        for utt in utterances:
+                            await brain.handle_utterance(client, utt, loop,
+                                                         hands_free=True)
+                elif t == "cmd":
+                    await brain.submit(Job("cmd", client, cmd=msg.get("cmd", ""),
+                                           args=(msg.get("args") or "").strip()))
+                elif t == "stop":
+                    # Barge-in / stop: cancel the in-flight turn (LLM stream +
+                    # queued TTS) and flush this client's audio buffer.
+                    await brain.interrupt(client)
+            except websockets.ConnectionClosed:
+                raise
+            except Exception as e:
+                # A malformed/hostile frame (missing "data", bad sample_rate,
+                # non-object JSON, ...) shouldn't kill the connection: report
+                # it and keep serving this client.
+                print(f"[client] bad message from {client.name}: {e!r}", flush=True)
+                await brain._send(client, {"type": "error",
+                                           "error": f"bad message: {e}"})
     except websockets.ConnectionClosed:
         pass
     finally:
         brain.remove_client(client)
+        brain._wake_window_close(client)
         await brain._broadcast({"type": "peer", "client_id": client.id,
                                 "name": client.name, "event": "left"})
         print(f"[client] disconnected: {client.name}", flush=True)
@@ -776,6 +938,21 @@ def main():
                         help="silence inserted between TTS pieces in 'stream' mode "
                              "(the WS session generates each piece with no pause)")
     parser.add_argument("--model", default="qwen4-35b-a3b-gguf-call")
+    parser.add_argument("--wake-name", default="betty",
+                        help="wake phrase name for hands-free mode "
+                             "(\"hey <name>\" opens the conversation)")
+    parser.add_argument("--wake-aliases", default="",
+                        help="comma-separated extra wake names / known STT "
+                             "mis-transcriptions of the name (e.g. 'baddie'); "
+                             "each is matched and stripped like the name")
+    parser.add_argument("--followup-seconds", type=float, default=10.0,
+                        help="after a wake / wake-initiated reply, utterances "
+                             "from the same client reach the LLM without the "
+                             "wake phrase for this long (re-armed per utterance, "
+                             "hard-capped at 60 s)")
+    parser.add_argument("--no-wake", action="store_true",
+                        help="disable wake-word gating: every hands-free "
+                             "utterance reaches the LLM (old always-on behavior)")
     parser.add_argument("--no-tls", action="store_true",
                         help="serve plain ws://http instead of wss://https "
                              "(mic then only works from localhost)")
@@ -787,12 +964,18 @@ def main():
     TOKEN = _resolve_token(args.token)
     brain = Brain(voice=args.voice, tts_device=args.tts_device, model=args.model,
                   tts_backend=args.tts_backend, breeze_url=args.breeze_url,
-                  tts_mode=args.tts_mode, tts_pause_ms=args.tts_pause_ms)
+                  tts_mode=args.tts_mode, tts_pause_ms=args.tts_pause_ms,
+                  wake_name=args.wake_name, followup_seconds=args.followup_seconds,
+                  wake_enabled=not args.no_wake,
+                  wake_aliases=[a.strip() for a in args.wake_aliases.split(",")
+                                if a.strip()])
 
     async def handler(ws):
         # Identity from the handshake query: ?name=phone (id is random per conn).
         qs = parse_qs(urlparse(ws.request.path if hasattr(ws, "request") else "/").query)
-        name = (qs.get("name") or ["client"])[0][:32]
+        # Sanitize: the name is shown on every client (and was once rendered
+        # via innerHTML); keep it to a safe charset regardless of the web fix.
+        name = re.sub(r"[^A-Za-z0-9 _-]", "", (qs.get("name") or ["client"])[0])[:32] or "client"
         client = Client(id=secrets.token_hex(4), name=name, ws=ws)
         await handle_client(ws, brain, client)
 
@@ -813,6 +996,13 @@ def main():
                   f"(model {args.model}, tts {args.tts_backend}/{brain.tts_mode}, "
                   f"voice {args.voice}) — waiting for clients",
                   flush=True)
+            if brain.wake is not None:
+                print(f"[server] wake word: \"hey {args.wake_name}\" "
+                      f"(follow-up window {brain.followup_seconds:.0f}s, per-client)",
+                      flush=True)
+            else:
+                print("[server] wake word: OFF (--no-wake; all hands-free "
+                      "utterances reach the LLM)", flush=True)
             print(f"[server] web client:  {pagescheme}://{_lan_ip()}:{args.port}/ "
                   f"(open on a phone/laptop on the LAN; accept the self-signed cert once)",
                   flush=True)

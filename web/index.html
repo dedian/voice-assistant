@@ -54,7 +54,7 @@
     <button id="stop" title="stop / barge-in — cancel the current turn">⏹</button>
     <div id="row">
       <input id="text" placeholder="type, or hold 🎤 to talk · 👂 hands-free · try /reset" autocomplete="off"
-        title="Commands: /reset clear history · /think toggle reasoning · /voices [name] list/change voice · /prompt show system prompt">
+        title="Commands: /reset clear history · /voices [name] list/change voice · /prompt show system prompt">
       <button id="send">send</button>
     </div>
   </div>
@@ -114,9 +114,14 @@ function setStatus(t, cls) { status.textContent = t; status.className = cls || "
 function scroll() { log.scrollTop = log.scrollHeight; }
 function addTurn(who, label) {
   const d = document.createElement("div"); d.className = "turn " + who;
-  d.innerHTML = `<div class="who">${label}</div><div class="body"></div>`;
+  // textContent, NOT innerHTML: `label` can carry a peer's client-supplied
+  // name (server does not sanitize it) — innerHTML here would be an XSS hole.
+  const h = document.createElement("div"); h.className = "who";
+  h.textContent = label;
+  const b = document.createElement("div"); b.className = "body";
+  d.append(h, b);
   log.appendChild(d); scroll();
-  return d.querySelector(".body");
+  return b;
 }
 function f32toB64(f32) {
   const bytes = new Uint8Array(f32.buffer, f32.byteOffset, f32.byteLength);
@@ -201,6 +206,10 @@ function onMessage(ev) {
     }
   } else if (m.type === "deduped") {
     const b = addTurn("sys", ""); b.textContent = "(dropped as duplicate: " + m.text + ")";
+    scroll();
+  } else if (m.type === "ignored") {
+    // Hands-free utterance without the wake phrase — not addressed to us.
+    const b = addTurn("sys", ""); b.textContent = "(ignored, no wake phrase: " + m.text + ")";
     scroll();
   } else if (m.type === "busy") {
     const b = addTurn("sys", ""); b.textContent = "(assistant is busy — turn dropped)";

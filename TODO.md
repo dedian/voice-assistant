@@ -6,11 +6,11 @@ fixed yet — this is the list to work through.
 ## Stage 1 — networked assistant (implemented 2026-12)
 
 - [x] **`server.py`** — asyncio `websockets` server. `Brain` class holds one shared conversation
-      (system prompt, message history, classifier, `Synthesizer`). STT + TTS run server-side.
+      (system prompt, message history, `Synthesizer`). STT + TTS run server-side.
       Streams text deltas (`on_token`) + TTS audio to the client. Every turn ends with `done`.
       Handles `text` / `audio` / `cmd` / `stop` from clients.
 - [x] **`client.py`** — terminal thin client. Type a message or hold `!` (push-to-talk → STT).
-      Plays streamed TTS (queue-based `Player`), shows streamed text. `/reset` `/think`
+      Plays streamed TTS (queue-based `Player`), shows streamed text. `/reset`
       `/prompt` `/voices`.
 - [x] **`web/index.html`** — browser client. Text input + hold-to-talk button (Web Audio capture
       at 16 kHz), streamed transcript, TTS playback. `?host=&port=` to target the server.
@@ -53,7 +53,7 @@ fixed yet — this is the list to work through.
       etc. went to the LLM (and polluted history). Now `sendText()` routes `/`-prefixed input as
       a `cmd` message (first token = command, rest = args, mirroring `client.py`), and
       `ws.onmessage` handles the `cmd_reply` response (styled `.sys`). Supports `/reset`,
-      `/think`, `/voices [name]`, `/prompt`. Verified e2e: `/reset` → `cmd_reply "(history
+      `/voices [name]`, `/prompt`. Verified e2e: `/reset` → `cmd_reply "(history
       cleared)"` → `done`.
 - [x] **Stage 2** — multi-client shared conversation, LLM request queue, multi-mic dedup,
       token auth. ~~mDNS discovery~~ — dropped (bookmark the URL instead). See DESIGN.md for the
@@ -61,6 +61,22 @@ fixed yet — this is the list to work through.
       worker with `MAX_PENDING=3` → `busy`, fuzzy transcript dedup (10 s window, ratio ≥ 0.85),
       `peer` presence, `welcome`/`history` late-join sync, and **optional** `?token=` handshake
       auth (401 on mismatch) — off by default, enable with `--token`/`VOICE_TOKEN`.
+
+## Classifier removed (2026-12) — HARD/EASY routing is gone
+
+- [x] **Removed the per-message HARD/EASY classifier** from the hot path (`chat.classify()`
+      and all its plumbing: `ENABLE_THINKING` / `ENABLE_THINKING_MODELS` / `THINK_PHRASE` /
+      `_thinking_payload()` / `CLASSIFY_PROMPT*` in `chat.py`; the classify call, bridge
+      phrase, `self.think` and the `/think` command in `server.py` + REPL + web hint).
+      Reasoning is now **always on, low effort, server-side** on the `-call` variant
+      (`--reasoning-effort low --reasoning-budget 1024 --reasoning-preserve`) — no per-request
+      thinking knob exists on qwen4 anyway (its template rejects `enable_thinking`), so the
+      classifier only ever decided whether a bridge phrase was spoken.
+      Savings: ~80 ms/turn classifier round-trip + one less LLM dependency in the turn path.
+      `classifier_prompt.txt` stays on disk (used by the standalone `classify_ab.py` history).
+      Consequence: **no spoken bridge before the reply** (silence while the model thinks a
+      little); `TOOL_PHRASE` for tool rounds is unchanged. Live check:
+      `experiments/live_call_check.py`.
 
 ## High priority (affect correctness or UX in normal use)
 
@@ -74,6 +90,18 @@ fixed yet — this is the list to work through.
       "Let me look that up."` and an `on_tool` callback to `run_turn`, called exactly once
       before the first tool of a turn. Spoken (voice on) and printed (text log) so the silence
       during search/crawl is filled. Works in both whole-response and `--stream-tts` modes.
+
+- [x] **Silence BETWEEN multi-step tool calls** (prompt + `chat.py`/`server.py`) — FIXED:
+      prompt v14 (`#Working out loud#`) has the model say a short line before each tool round
+      (what it's doing, no justification needed; parallel/batched calls fine, one line covers
+      the batch; nothing for a single quick call; don't restate the plan in the answer). The
+      canned `TOOL_PHRASE` is now suppressed when the model already narrated the round:
+      `run_turn` calls `on_tool(spoke)` and both `chat.py`/`server.py` skip the bridge on
+      `spoke=True`. `experiments/test_tool_narration.py` (mocked LLM, no GPU) passes;
+      live-verified on `qwen3.8-27b-gguf` — per-round narration + parallel calls + no plan
+      restatement, canned phrase never fired.
+      *Pending:* listening test on `qwen4-35b-a3b-gguf-call` (narration length/quality on the
+      real brain model unvalidated).
 
 - [ ] **Unbounded context** (`chat.py`) — `messages` has no context-window management. A long
       session will exceed the model's window; llama-swap will truncate or error.
@@ -159,9 +187,40 @@ fixed yet — this is the list to work through.
       `grep '\[barge-in\]'` the server log after real use; false triggers show up as the
       transcript that cancelled the turn (backchannels / TV / room speech). Build the gate
       only if that log shows real false-trigger frequency. Constraint if it's ever built:
-      the classifier can't gate the cancel itself — `chat.classify()` hits the same
-      single-slot llama-swap model that's busy streaming the in-flight turn, so an LLM
-      classifier must run AFTER the cancel (or be a non-LLM heuristic).
+      the classifier can't gate the cancel itself — an LLM classifier would hit the same
+      single-slot llama-swap model that's busy streaming the in-flight turn, so it must
+      run AFTER the cancel (or be a non-LLM heuristic).
+
+## Wake word (added 2026-12)
+
+- [x] **Wake-word gating for hands-free mode — implemented (STT-based, `wake.py`).**
+      "hey <name>" (default *betty*) fuzzy-matched against the STT transcript; positional rule
+      (name must start the utterance or follow a lead-in) is the false-positive guard — fuzzy
+      ratio alone can't tell *petty* from *bedty*. Hands-free utterances only reach the LLM with
+      a wake phrase or inside a per-client follow-up window (default 10 s, re-armed per
+      utterance, hard-capped 60 s); wake phrase stripped before the LLM. Wake-only → "Yes?"
+      earcon + window opens (+ echo guard). Barge-in gated: mid-turn, only wake/window speech
+      cancels. Typed text + `!`/🎤 PTT bypass. Flags: `--wake-name`, `--wake-aliases`,
+      `--followup-seconds`, `--no-wake`. Web client renders `(ignored, no wake phrase: …)`.
+      Mic-free test: `experiments/test_wake_gating.py` (10 scenarios, mocked STT/TTS/LLM).
+- [x] **E2E verified against a live server (2026-12).** `test_handsfree_e2e.py` (non-addressed →
+      `ignored`; wake-prefixed → full turn with phrase stripped; self-echo still dropped) and
+      `test_bargein_e2e.py` (wake-prefixed A; bare B barges in via the follow-up window) both
+      pass. Harnesses updated for the wake default + made TLS-aware (server.py defaults to
+      `wss://` self-signed; they try `wss://` unverified, fall back to `ws://`).
+- [ ] **Real-mic validation of the wake path.** Parakeet heard clean TTS "Hey Betty" as
+      "Hey **Baddie**" (wake-only case) — alias `baddie` covers it, but real-mic mis-hearings
+      are unmeasured. Run with the server log on (`grep '\[wake\]'`) during normal use; add
+      frequent mis-hearings to `--wake-aliases`. Pairs with the pending parakeet listening test
+      (STT section above).
+- [ ] **Tune `--followup-seconds` / `WAKE_HARD_CAP` by use.** 10 s default is a guess; too
+      short → users repeat "hey betty" constantly, too long → room speech leaks in. The
+      `[wake] ignored` log lines are the tuning signal.
+- [ ] **Optional: openWakeWord always-on pre-filter.** Only if noise-induced false wakes show
+      up in the log (would need custom training for "Betty" — openWakeWord/Porcupine ship
+      fixed phrases). Decision deliberately deferred; STT gating is the cheap 80%.
+- [ ] **Optional: `{"type":"wake"}` event** for a web UI "listening" indicator (earcon currently
+      has no distinct event type; client just hears "Yes?").
 
 ## Research backlog (from Reddit survey, 2026-12 — see RESEARCH.md)
 
@@ -181,12 +240,11 @@ fixed yet — this is the list to work through.
       Known NEMO/parakeet failure mode on short noisy clips. **Listen to the clips and decide**
       whether parakeet stays the default or whisper does until this is resolved. The padding-retry
       in `_recognize_parakeet` only fixes *empty* results, not hallucinations.
-- [ ] **Small-model classifier offload** — `chat.classify()` round-trips the 35B just to emit
-      HARD/EASY + one bridge phrase; a 4B-class model suffices for binary routing if it can stay
-      resident. (Better spent on thinking on/off than split-brain LLM routing — rejected by
-      `tool_reliability_results.json` + cold-swap TTFT data.)
+- [x] ~~**Small-model classifier offload**~~ — **moot (2026-12): the HARD/EASY classifier was
+      removed entirely** (reasoning is always-on low-effort on the `-call` model; there is no
+      per-message routing left to offload).
 - [ ] **Dynamic tool scoping** — 4 tools always in schema; expose only the relevant 1–2 per turn
-      (community: helps small models most). Classifier could pick the subset.
+      (community: helps small models most). A small routing model could pick the subset.
 - [ ] **Gemma 4 E4B native-audio probe** — E4B accepts audio input directly; could replace
       VAD→Whisper→LLM for short commands. Probe as an experiment (style of `gemma_ab.py`),
       not a rewrite.
@@ -248,15 +306,10 @@ fixed yet — this is the list to work through.
 
 ## Medium (edge cases, silent failures, minor UX)
 
-- [ ] **`classify()` has no retry, 15s timeout** (`chat.py`) — if llama-swap is mid-swap
-      (2.7s+), the classifier fails → EASY → no thinking on a hard question. Fails open
-      (correct) but silently.
-      *Fix:* one retry on failure, or log a warning to stderr so the user knows routing
-      degraded.
+- [x] ~~**`classify()` has no retry, 15s timeout**~~ — **moot (2026-12): `classify()` removed
+      with the classifier.**
 
-- [ ] **`/think` is one-way** (`chat.py`) — sets `think_override=True` permanently; no way to
-      go back to auto-routing.
-      *Fix:* make `/think` a toggle, or add `/nothink`.
+- [x] ~~**`/think` is one-way**~~ — **moot (2026-12): `/think` removed with the classifier.**
 
 - [ ] **Date injected once at startup** (`chat.py`) — `build_system()` runs at startup; the
       injected date goes stale if the session crosses midnight.
@@ -304,9 +357,8 @@ fixed yet — this is the list to work through.
       and `gemma4-12b-gguf` appear in ~10 files.
       *Fix:* shared config (env var or `config.py`).
 
-- [ ] **`classify_ab.py` duplicates `chat.py`'s `classify()` logic** — if routing changes in
-      chat.py, the harness must be updated in sync or it measures the wrong thing.
-      *Fix:* import the function from chat.py (or a shared module) instead of copying.
+- [x] ~~**`classify_ab.py` duplicates `chat.py`'s `classify()` logic**~~ — **moot (2026-12):
+      `chat.classify()` is gone; the harness keeps its own copy for history/re-runs.**
 
 - [ ] **`verbosity_probe.py` uses `urllib.request`** while every other script uses `requests`;
       the `urllib` path doesn't handle 5xx retries.
