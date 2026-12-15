@@ -66,6 +66,8 @@ async def stream_utterance(ws, audio16k: np.ndarray):
         m = json.loads(await asyncio.wait_for(ws.recv(), timeout=120))
         types.append(m["type"])
         msgs.append(m)
+        if m["type"] == "error":
+            print(f"[e2e] error frame: {m.get('error')}", flush=True)
         if m["type"] == "text":
             text += m["text"]
         if m["type"] == "done":

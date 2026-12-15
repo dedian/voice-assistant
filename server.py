@@ -789,6 +789,7 @@ class Brain:
             parts_done.set()  # stream mode: unblock the worker even on error
             tts_q.put(None)
             await loop.run_in_executor(None, tts_thread.join)
+            print(f"[turn] {client.name}: {e}", flush=True)
             await self._send(client, {"type": "error", "error": str(e)})
             await self._send(client, {"type": "done", **origin})
             return
