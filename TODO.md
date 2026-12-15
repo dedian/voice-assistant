@@ -207,12 +207,26 @@ fixed yet — this is the list to work through.
       earcon + window opens (+ echo guard). Barge-in gated: mid-turn, only wake/window speech
       cancels. Typed text + `!`/🎤 PTT bypass. Flags: `--wake-name`, `--wake-aliases`,
       `--followup-seconds`, `--no-wake`. Web client renders `(ignored, no wake phrase: …)`.
-      Mic-free test: `experiments/test_wake_gating.py` (10 scenarios, mocked STT/TTS/LLM).
+      Mic-free test: `experiments/test_wake_gating.py` (14 scenarios, mocked STT/TTS/LLM).
 - [x] **E2E verified against a live server (2026-12).** `test_handsfree_e2e.py` (non-addressed →
-      `ignored`; wake-prefixed → full turn with phrase stripped; self-echo still dropped) and
+      `ignored`; wake-prefixed → full turn with phrase stripped; self-echo still dropped; client
+      playback_start/playback_done keep the gate open and re-anchor the window) and
       `test_bargein_e2e.py` (wake-prefixed A; bare B barges in via the follow-up window) both
       pass. Harnesses updated for the wake default + made TLS-aware (server.py defaults to
       `wss://` self-signed; they try `wss://` unverified, fall back to `ws://`).
+- [x] **Playback-anchored follow-up window (2026-12).** The window used to open when the
+      server finished SENDING the reply — but TTS sends faster than realtime, so on long
+      replies the window expired while the user was still listening. Now the gate is open
+      while (a) the client reports `playback_start`…`playback_done` (`client.playing`),
+      (b) the client's own turn is in flight (LLM/TTS running), or (c) the timed window is
+      open; `playback_done` re-opens a FRESH window (60 s hard cap still applies), so a
+      follow-up right after the last chunk is heard gets through. Server: `Client.playing`,
+      `Brain.on_playback()`, `_turn_in_flight_for()`; clients: web `sendMsg({type:
+      "playback_start"|"playback_done"})` on first-source-start / queue-drain (incl. barge-in
+      flush), terminal `Player.on_start`/`on_idle` callbacks. Tests: `test_wake_gating.py`
+      scenarios 12–14, `test_playback_ws.py` (real `handle_client` + fake socket),
+      `test_web_bargein.js` scenario 5, `test_client_bargein.py` Player callbacks, and a new
+      section in `test_handsfree_e2e.py` (live, not yet run — needs VRAM headroom for TTS).
 - [ ] **Real-mic validation of the wake path.** Parakeet heard clean TTS "Hey Betty" as
       "Hey **Baddie**" (wake-only case) — alias `baddie` covers it, but real-mic mis-hearings
       are unmeasured. Run with the server log on (`grep '\[wake\]'`) during normal use; add
@@ -220,7 +234,9 @@ fixed yet — this is the list to work through.
       (STT section above).
 - [ ] **Tune `--followup-seconds` / `WAKE_HARD_CAP` by use.** 10 s default is a guess; too
       short → users repeat "hey betty" constantly, too long → room speech leaks in. The
-      `[wake] ignored` log lines are the tuning signal.
+      `[wake] ignored` log lines are the tuning signal. (The window is now anchored to
+      playback end, so this is the gap AFTER the audio stops sounding — the pre-playback
+      part of the old window is gone.)
 - [ ] **Optional: openWakeWord always-on pre-filter.** Only if noise-induced false wakes show
       up in the log (would need custom training for "Betty" — openWakeWord/Porcupine ship
       fixed phrases). Decision deliberately deferred; STT gating is the cheap 80%.

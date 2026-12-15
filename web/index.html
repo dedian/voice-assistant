@@ -131,6 +131,13 @@ function f32toB64(f32) {
   return btoa(bin);
 }
 let nextStart = 0;   // AudioContext clock time for the next queued chunk
+// The server can't tell when its audio stops SOUNDING — only we can. Report
+// playback transitions so the wake gate's follow-up window is anchored to
+// real playback end (window = while playing + followup_seconds after the
+// last chunk ends), not to when the server finished sending the audio.
+function sendMsg(m) {
+  if (ws && ws.readyState === 1) ws.send(JSON.stringify(m));
+}
 function playAudio(b64, sampleRate) {
   const bin = atob(b64), arr = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
@@ -143,14 +150,21 @@ function playAudio(b64, sampleRate) {
   // after the previous one ends (gapless) instead of starting it immediately.
   const t = Math.max(audioCtx.currentTime, nextStart);
   nextStart = t + buf.duration;
-  src.onended = () => playing.delete(src);
+  if (playing.size === 0) sendMsg({ type: "playback_start" });
+  src.onended = () => {
+    playing.delete(src);
+    if (playing.size === 0) sendMsg({ type: "playback_done" });
+  };
   playing.add(src);
   src.start(t);
 }
 function stopPlayback() {
-  for (const src of playing) { try { src.stop(); } catch (e) {} }
+  for (const src of playing) {
+    try { src.onended = null; src.stop(); } catch (e) {}
+  }
   playing.clear();
   nextStart = 0;   // barge-in: schedule new audio from now, not a stale time
+  sendMsg({ type: "playback_done" });
 }
 
 function onMessage(ev) {

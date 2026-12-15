@@ -17,7 +17,14 @@ the gating logic deterministically:
  10. a wake-initiated turn re-opens the window on completion;
  11. regression: a turn that runs LONGER than the hard cap still re-opens a
      fresh window on completion (real-world: "hey betty look up the news" ->
-     long turn -> follow-up without a wake phrase must not be ignored).
+     long turn -> follow-up without a wake phrase must not be ignored);
+ 12. client-reported playback (playback_start): while the client is still
+     PLAYING the reply, no wake phrase is needed;
+ 13. playback_done anchors the window to REAL playback end: follow-up right
+     after the last chunk is heard needs no wake phrase; after the window,
+     we're back to needing one;
+ 14. while the client's OWN turn is in flight (LLM/TTS still running), no
+     wake phrase is needed either — and it barge-ins.
 
 Run:  .venv/bin/python experiments/test_wake_gating.py   (from voice-assistant/)
 """
@@ -64,6 +71,7 @@ class FakeClient:
         self.id = cid
         self.name = name
         self.ws = FakeWS()
+        self.playing = False
 
     def types(self):
         return [m["type"] for m in self.ws.sent]
@@ -116,6 +124,10 @@ async def main():
         "hey betty what time is it",     # 10: wake turn -> window renewed on done
         "hey betty tell me the news",    # 11: wake turn that outlives the cap
         "the sports section please",     # 11: follow-up, no wake phrase
+        "that's the bit i meant",        # 12: mid-playback, no wake -> turn
+        "great, thanks",                 # 13: right after playback_done -> turn
+        "anything else?",                # 13: window expired -> ignored
+        "actually skip that",            # 14: own turn in flight -> barge-in
     ])
     a = FakeClient("aaa", "alice")
     b = FakeClient("bbb", "bob")
@@ -216,6 +228,43 @@ async def main():
         assert job2.text == "the sports section please", job2.text
     finally:
         server.Brain.WAKE_HARD_CAP = old_cap
+
+    # 12. Client-reported playback: while the client is PLAYING the reply
+    #     (server-side turn long over), no wake phrase is needed.
+    await asyncio.sleep(FOLLOWUP + 0.2)   # expire any window
+    assert not brain._wake_window_open(a)
+    brain.on_playback(a, True)            # client reports playback_start
+    await utter(brain, a, loop)
+    job = brain.queue.get_nowait()
+    assert job.text == "that's the bit i meant", job.text
+    brain.on_playback(a, False)           # ...and the audio ends
+
+    # 13. playback_done anchors the window to REAL playback end: a follow-up
+    #     right after the last chunk is heard needs no wake phrase; after the
+    #     window, we're back to needing one.
+    assert brain._wake_window_open(a), "playback_done did not open the window"
+    await utter(brain, a, loop)
+    job = brain.queue.get_nowait()
+    assert job.text == "great, thanks", job.text
+    await asyncio.sleep(FOLLOWUP + 0.2)
+    assert not brain._wake_window_open(a)
+    await utter(brain, a, loop)
+    assert "ignored" in a.types()
+
+    # 14. While the client's OWN turn is in flight (LLM/TTS still running),
+    #     no wake phrase is needed either — and it barge-ins the in-flight turn.
+    await asyncio.sleep(FOLLOWUP + 0.2)
+    assert not brain._wake_window_open(a)
+    brain.in_turn = True
+    brain._turn_client = a
+    brain._cancel.clear()
+    await utter(brain, a, loop)
+    assert brain._cancel.is_set(), "in-flight-turn speech did not barge-in"
+    job = brain.queue.get_nowait()
+    assert job.text == "actually skip that", job.text
+    brain.in_turn = False
+    brain._turn_client = None
+    brain._cancel.clear()
 
     print("WAKE GATING OK")
 

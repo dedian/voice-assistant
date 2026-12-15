@@ -36,11 +36,19 @@ DEFAULT_PORT = 8765
 
 
 class Player:
-    """Queue-based audio playback (plays chunks in order, non-blocking)."""
+    """Queue-based audio playback (plays chunks in order, non-blocking).
+
+    on_start / on_idle are called from the playback thread on transitions
+    (idle -> playing, playing -> idle). The terminal client uses them to
+    report playback state to the server, which anchors the wake gate's
+    follow-up window to when audio actually stops sounding.
+    """
 
     def __init__(self):
         self._q = queue.Queue()
         self._playing = False   # last item still sounding (sd.wait not returned)
+        self.on_start = None    # thread callback: playback begins
+        self.on_idle = None     # thread callback: queue drained, nothing sounding
         self._thread = threading.Thread(target=self._run, daemon=True)
         self._thread.start()
 
@@ -51,6 +59,8 @@ class Player:
                 self._q.task_done()
                 break
             audio, sr = item
+            if not self._playing and self.on_start:
+                self.on_start()
             self._playing = True
             try:
                 sd.play(audio, sr)
@@ -60,6 +70,8 @@ class Player:
             finally:
                 self._playing = False
             self._q.task_done()
+            if self._q.empty() and self.on_idle:
+                self.on_idle()
 
     @property
     def busy(self) -> bool:
@@ -165,12 +177,33 @@ class Term:
         self.player = Player()
         self.my_id = None
         self.pending = False   # a turn of ours is in flight
+        self._ws = None
+        self._loop = None
+        self.player.on_start = lambda: self._report_playback("playback_start")
+        self.player.on_idle = lambda: self._report_playback("playback_done")
+
+    def _report_playback(self, t):
+        """Tell the server when my speakers start/stop (wake-window anchor).
+
+        Called from the player thread; hop to the event loop to send.
+        """
+        if self._ws is None or self._loop is None:
+            return
+        try:
+            fut = asyncio.run_coroutine_threadsafe(
+                self._ws.send(json.dumps({"type": t})), self._loop)
+            fut.add_done_callback(
+                lambda f: None if f.cancelled() else f.exception())
+        except Exception:
+            pass
 
     def _peer(self, msg):
         name = msg.get("name", "?")
         return f"[{name}] " if msg.get("origin") != self.my_id else ""
 
     async def recv_loop(self, ws):
+        self._ws = ws
+        self._loop = asyncio.get_running_loop()
         while True:
             raw = await ws.recv()
             msg = json.loads(raw)

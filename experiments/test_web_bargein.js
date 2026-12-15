@@ -154,5 +154,31 @@ fire({ type: "user", text: "peer question", origin: "someone-else", name: "phone
 s = state();
 check("peer user echo left my audio alone", s.sources.length === 1 && s.nextStart === 1, JSON.stringify(s));
 
+// ---------- scenario 5: playback state is reported to the server ----------
+console.log("scenario 5: playback_start / playback_done are reported");
+vm.runInContext("playing.clear(); nextStart = 0; audioCtx.currentTime = 0", ctx);
+let sentFrom = vm.runInContext("ws.sent.length", ctx);
+const sentSince = () => vm.runInContext(
+  "ws.sent.slice(" + sentFrom + ").map(d => JSON.parse(d))", ctx);
+fire(audioMsg(1));   // first chunk from idle -> playback_start
+fire(audioMsg(1));   // second chunk: no new start
+let sent = sentSince();
+check("first chunk from idle sent playback_start",
+      sent.filter(m => m.type === "playback_start").length === 1, JSON.stringify(sent));
+check("second chunk did not re-send playback_start",
+      sent.filter(m => m.type === "playback_start").length === 1, JSON.stringify(sent));
+// All sources end -> exactly one playback_done.
+vm.runInContext("[...playing].forEach(s => s.onended && s.onended())", ctx);
+sent = sentSince();
+check("drain sent exactly one playback_done",
+      sent.filter(m => m.type === "playback_done").length === 1, JSON.stringify(sent));
+// Barge-in flush: exactly one more playback_done (no onended double-fire).
+fire(audioMsg(1));
+fire(audioMsg(1));
+fire({ type: "user", text: "hi", origin: "me", name: "browser" });
+sent = sentSince();
+check("flush sent exactly one playback_done",
+      sent.filter(m => m.type === "playback_done").length === 2, JSON.stringify(sent));
+
 console.log(failures ? `\n${failures} FAILURE(S)` : "WEB BARGE-IN OK");
 process.exit(failures ? 1 : 0);

@@ -245,6 +245,7 @@ class Client:
     id: str
     name: str
     ws: object
+    playing: bool = False   # client is playing assistant audio (client-reported)
 
 
 @dataclass
@@ -319,6 +320,7 @@ class Brain:
         self.clients: dict[str, Client] = {}
         self.queue: asyncio.Queue[Job] = asyncio.Queue()
         self.in_turn = False
+        self._turn_client: Client | None = None  # origin of the in-flight turn
         self.recent: list[tuple[float, str]] = []   # (monotonic, transcript)
         self._spoken: list[str] = []  # what the assistant spoke last turn (echo guard)
         self._cancel = threading.Event()  # set to abort the in-flight turn (barge-in)
@@ -418,6 +420,24 @@ class Brain:
     def _wake_window_close(self, client: Client):
         self._wake_windows.pop(client.id, None)
 
+    def _turn_in_flight_for(self, client: Client) -> bool:
+        """True while THIS client's turn is being generated/sent."""
+        return self.in_turn and self._turn_client is client
+
+    def on_playback(self, client: Client, started: bool):
+        """Client-reported playback state (playback_start / playback_done).
+
+        The server can't know when its audio stops SOUNDING — only the client
+        can. playback_done anchors the follow-up window to real playback end:
+        the window is active while the reply is playing and for
+        followup_seconds after the last chunk ends on the client.
+        """
+        client.playing = started
+        print(f"[playback] {client.name}: {'start' if started else 'done'}",
+              flush=True)
+        if not started and self.wake is not None:
+            self._wake_window_start(client)
+
     async def _earcon(self, client: Client, text: str = "Yes?"):
         """Short spoken confirmation that the wake phrase landed (wake-only
         utterance). Sent as ordinary TTS audio to the origin client."""
@@ -491,7 +511,14 @@ class Brain:
             await self._send(client, {"type": "done", **self._origin(client)})
             return
         if hands_free and self.wake is not None:
-            in_window = self._wake_window_open(client)
+            # The gate is open in three cases: the timed follow-up window is
+            # live, the client is still PLAYING the reply (client-reported),
+            # or its own turn is still in flight server-side. From the
+            # listener's point of view the conversation is active until the
+            # audio stops sounding — server-side completion (LLM/TTS done,
+            # audio sent) is an implementation detail.
+            in_window = (self._wake_window_open(client) or client.playing
+                         or self._turn_in_flight_for(client))
             matched = self.wake.matches(heard)
             if in_window:
                 self._wake_window_renew(client)   # conversation continues
@@ -572,6 +599,7 @@ class Brain:
         while True:
             job = await self.queue.get()
             self.in_turn = True
+            self._turn_client = job.client
             try:
                 if job.kind == "text":
                     await self._turn(job)
@@ -579,6 +607,7 @@ class Brain:
                     await self._cmd(job)
             finally:
                 self.in_turn = False
+                self._turn_client = None
 
     # --- one turn ------------------------------------------------------------
 
@@ -794,6 +823,8 @@ class Brain:
         # A FRESH window (not a renew): the hard cap is measured from the
         # window's start, so renewing would let a long turn (news lookup +
         # read-out > 60 s) cap the renewal into the past and strand the user.
+        # NOTE: completion here means audio fully SENT. For long replies the
+        # client's playback_done re-arms the window at real playback end.
         if job.hands_free and self.wake is not None:
             self._wake_window_start(client)
 
@@ -884,6 +915,10 @@ async def handle_client(ws, brain: Brain, client: Client):
                     # Barge-in / stop: cancel the in-flight turn (LLM stream +
                     # queued TTS) and flush this client's audio buffer.
                     await brain.interrupt(client)
+                elif t in ("playback_start", "playback_done"):
+                    # Client-reported playback state: anchors the wake gate's
+                    # follow-up window to when audio actually stops sounding.
+                    brain.on_playback(client, t == "playback_start")
             except websockets.ConnectionClosed:
                 raise
             except Exception as e:
