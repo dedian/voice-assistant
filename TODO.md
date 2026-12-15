@@ -106,7 +106,15 @@ fixed yet — this is the list to work through.
       added the rule to the closing "Remember:" line (recency slot); (b) the canned bridge
       now fires on EVERY non-narrated tool round, not just the first — `on_tool(spoke, phrase)`
       with rotating `TOOL_PHRASES` — so model narration is a bonus and the bridge is the
-      backstop. Mocked cases 0–6 pass.
+      backstop. Mocked cases 0–6 pass. Live result: bridge phrases only — the model
+      narrates in `reasoning_content` (invisible) and its `content` stays empty; the
+      `-call` server runs `--reasoning-budget 1024 --reasoning-effort low --reasoning-preserve`.
+      v17 (2026-12-16, from the model's own meta-diagnosis): the working line is now
+      explicitly IN THE REPLY ("the user can only hear your reply — a line that lives
+      only in your thinking is silent to them"), unconditional ("including calls batched
+      together"), and EXEMPT from the brevity rules ("does not count against the length
+      limit; the brevity rules apply to your final answer"). We do NOT try to change how
+      it reasons (best practice) — only where the spoken line must land.
 
 - [x] **Silence after an EMPTY tool result** (prompt v15 + `chat.py`) — FIXED: live chat
       (2026-12-15) on `qwen4-35b-a3b-gguf-call` repro'd it: the model narrated before the
