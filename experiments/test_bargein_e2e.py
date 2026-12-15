@@ -12,10 +12,16 @@ Three scenarios on one connection:
 
 Run with a server already listening:
     .venv/bin/python experiments/test_bargein_e2e.py [port]     (default 8799)
+
+NOTE (wake gating, 2026-12): utterance A carries the wake phrase ("Hey Betty")
+so it passes the gate; utterance B is deliberately BARE — it barges in via the
+per-client follow-up window that A's wake opened (default 10 s; B arrives ~2-4 s
+after A is accepted). Works with wake gating on (default) or --no-wake.
 """
 import asyncio
 import base64
 import json
+import ssl
 import sys
 import time
 from pathlib import Path
@@ -30,9 +36,26 @@ from tts import Synthesizer  # noqa: E402
 PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 8799
 SR = 16000
 
+
+async def connect(port: int, name: str = "e2e"):
+    """Connect to the server, TLS or not (server.py defaults to wss:// with a
+    self-signed cert; --no-tls servers are plain ws://)."""
+    url = f"localhost:{port}/?name={name}"
+    try:
+        ws = await websockets.connect(f"wss://{url}",
+                                      ssl=ssl._create_unverified_context(),
+                                      open_timeout=5)
+        print(f"[e2e] connected via wss://{url}")
+        return ws
+    except Exception:
+        ws = await websockets.connect(f"ws://{url}", open_timeout=5)
+        print(f"[e2e] connected via ws://{url}")
+        return ws
+
+
 # A must elicit a LONG reply so the turn is still in flight when B arrives;
 # B/C/D must not resemble A (echo guard) or each other (dedup guard).
-A_TEXT = "Tell me a long detailed story about a dragon who opened a cheese shop."
+A_TEXT = "Hey Betty, tell me a long detailed story about a dragon who opened a cheese shop."
 B_TEXT = "Actually, what's the weather like outside right now?"
 C_TEXT = "Count slowly from one to fifteen, one number on each line."
 D_TEXT = "Just reply with the single word pong."
@@ -86,7 +109,7 @@ async def main():
     a_audio = padded(to_16k(synth.synthesize(A_TEXT)))
     b_audio = padded(to_16k(synth.synthesize(B_TEXT)))
 
-    async with websockets.connect(f"ws://localhost:{PORT}/?name=e2e") as ws:
+    async with await connect(PORT) as ws:
         await ws.recv()  # welcome
         await ws.recv()  # history
 
