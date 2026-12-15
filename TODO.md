@@ -178,6 +178,11 @@ fixed yet — this is the list to work through.
       (reference-signal subtraction) / Option C (WebRTC APM) — the mic stays live during
       generation + playback and the server's self-echo guard does the rest. Verified:
       `experiments/test_bargein_e2e.py` (voice barge-in + explicit stop + recovery turn).
+      **Client-side barge-in (2026-12):** the server-side turn can end while the client is
+      still playing (TTS sends faster than realtime), so a follow-up turn starts with no
+      `interrupted` — both clients now flush queued audio on a `user` echo for their own new
+      turn (`web/index.html` `stopPlayback()`, `client.py` `player.flush()`); tests:
+      `experiments/test_web_bargein.js` + `experiments/test_client_bargein.py`.
       **Remaining: re-tune endpointing params by ear on real mic audio** — especially the
       barge-in false-trigger rate with AEC on (the self-echo diagnostic note above still
       stands if double-talk proves rough).

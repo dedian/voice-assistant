@@ -144,7 +144,10 @@ class MicStream:
                 asyncio.run_coroutine_threadsafe(
                     self._ws.send(payload), self._loop).result(timeout=5)
             except Exception:
-                return   # ws closed / loop gone
+                # ws closed / loop gone: stop the InputStream too, or it keeps
+                # capturing into the unbounded queue until the process exits.
+                self.stop()
+                return
 
     def stop(self):
         self._stop.set()
@@ -195,6 +198,13 @@ class Term:
                 if msg.get("client_id") != self.my_id:
                     print(f"({who} {ev})")
             elif t == "user":
+                # Client-side barge-in: my new turn starts while the previous
+                # reply's audio is still playing. The server-side turn may
+                # already have ended (TTS sends faster than playback), so no
+                # `interrupted` will come — flush here or the new reply queues
+                # behind the old audio.
+                if msg.get("origin") == self.my_id:
+                    self.player.flush()
                 print(f"\n{self._peer(msg)}{msg.get('text', '')}", flush=True)
             elif t == "text":
                 if msg.get("origin") == self.my_id:

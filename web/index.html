@@ -176,6 +176,11 @@ function onMessage(ev) {
     // next reply's deltas append to the PREVIOUS reply's bubble and display
     // out of order.)
     cur = null;
+    // Client-side barge-in: my new turn starts while the previous reply's
+    // audio is still playing. The server-side turn may already have ENDED
+    // (TTS sends audio faster than it plays), so no `interrupted` will ever
+    // come — cut the old audio here, or the new reply queues up behind it.
+    if (mine) stopPlayback();
     const b = addTurn("you", mine ? "you" : m.name); b.textContent = m.text; scroll();
   } else if (m.type === "text") {
     if (mine) {
