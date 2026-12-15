@@ -100,8 +100,13 @@ fixed yet — this is the list to work through.
       `spoke=True`. `experiments/test_tool_narration.py` (mocked LLM, no GPU) passes;
       live-verified on `qwen3.8-27b-gguf` — per-round narration + parallel calls + no plan
       restatement, canned phrase never fired.
-      *Pending:* listening test on `qwen4-35b-a3b-gguf-call` (narration length/quality on the
-      real brain model unvalidated).
+      v16 (2026-12-16): the pending question answered by live use — the `-call` model does
+      NOT reliably narrate (`content: ""` + tool_calls even on v15; the MoE loses the buried
+      prose rule). So: (a) prompt v16 rewrote `#Working out loud#` as short imperatives and
+      added the rule to the closing "Remember:" line (recency slot); (b) the canned bridge
+      now fires on EVERY non-narrated tool round, not just the first — `on_tool(spoke, phrase)`
+      with rotating `TOOL_PHRASES` — so model narration is a bonus and the bridge is the
+      backstop. Mocked cases 0–6 pass.
 
 - [x] **Silence after an EMPTY tool result** (prompt v15 + `chat.py`) — FIXED: live chat
       (2026-12-15) on `qwen4-35b-a3b-gguf-call` repro'd it: the model narrated before the

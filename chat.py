@@ -23,7 +23,13 @@ import tools
 BASE = "http://localhost:8001/v1"
 MODEL = "qwen4-35b-a3b-gguf-voice"  # one model for everything; the -call variant reasons always
                                     # at low effort, set server-side (--reasoning-effort low)
-TOOL_PHRASE = "Let me look that up."  # spoken (voice on) / printed (voice off) while tools run
+# Canned bridge phrases, spoken (voice on) / printed (voice off) before a tool
+# round the model didn't narrate — one per non-narrated round, rotating so a
+# long tool turn doesn't sound like a stuck record. The model's own narration
+# (prompt v15+) suppresses the bridge for that round; the bridge is the
+# backstop, not the main voice.
+TOOL_PHRASES = ["Let me look that up.", "One more check.", "Let me dig a bit deeper."]
+TOOL_PHRASE = TOOL_PHRASES[0]  # back-compat name
 EMPTY_REPLY = "I couldn't get anything from that."  # spoken when a turn ends with no text
 SYSTEM_PROMPT_FILE = "system_prompt.txt"
 MAX_TOOL_ROUNDS = 5  # tool-call loop cap: a model that keeps calling tools
@@ -106,16 +112,15 @@ def run_turn(messages, on_sentence=None, on_tool=None, on_token=None, cancel=Non
 
     Returns the spoken reply text. Tool results are fed back to the model as tool
     messages so it can phrase them for speech; raw data is never shown to the user.
-    on_tool, if given, is called once before the first tool runs, with one arg:
-    whether the model already spoke this round (True = it narrated its own steps,
-    so no canned bridge is needed). The bridge keeps the user from sitting in
-    silence while a search/crawl takes several seconds.
+    on_tool, if given, is called once per tool round with (spoke, phrase): whether
+    the model already spoke that round, and the canned bridge phrase to speak if
+    it didn't. The bridge keeps the user from sitting in silence while a
+    search/crawl takes several seconds.
     """
     def _cancelled():
         return cancel is not None and cancel()
 
     use_tools = bool(tools.TOOLS)
-    announced_tool = False
     last_content: list[str] = []   # content of the most recent round (cap fallback)
     for _round in range(MAX_TOOL_ROUNDS):
         if _cancelled():
@@ -199,14 +204,15 @@ def run_turn(messages, on_sentence=None, on_tool=None, on_token=None, cancel=Non
         # results back. First speak whatever narration is left in buf — a line
         # like "Let me check that." usually ends in "." with no trailing space,
         # so _flush never saw a sentence terminator and it would otherwise be
-        # silently dropped. Then, if the model didn't narrate at all, speak the
-        # canned bridge once so the user isn't left in silence.
+        # silently dropped. Then, if the model didn't narrate this round, speak
+        # the canned bridge so the user isn't left in silence — every
+        # non-narrated round, not just the first (a 5-round tool turn is mostly
+        # silence otherwise).
         tail = "".join(buf).strip()
         if on_sentence and tail:
             on_sentence(tail)
-        if not announced_tool and on_tool:
-            on_tool(bool(text))
-            announced_tool = True
+        if on_tool:
+            on_tool(bool(text), TOOL_PHRASES[_round % len(TOOL_PHRASES)])
         messages.append({"role": "assistant", "content": None, "tool_calls": real_calls})
         for n, tc in enumerate(real_calls):
             if _cancelled():
@@ -391,12 +397,12 @@ def main():
             continue
         messages.append({"role": "user", "content": user})
         print("assistant> ", end="", flush=True)
-        def _on_tool(spoke=False):
+        def _on_tool(spoke=False, phrase=TOOL_PHRASE):
             if spoke:
                 return  # the model narrated its own steps this round
             if speaker:
-                speaker.say(TOOL_PHRASE)
-            print(f"{TOOL_PHRASE} ", end="", flush=True)
+                speaker.say(phrase)
+            print(f"{phrase} ", end="", flush=True)
         try:
             if speaker and args.stream_tts:
                 reply = run_turn(messages, on_sentence=speaker.say, on_tool=_on_tool)

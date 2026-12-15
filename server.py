@@ -763,17 +763,17 @@ class Brain:
             tts_thread = threading.Thread(target=tts_worker, daemon=True)
         tts_thread.start()
 
-        def on_tool(spoke=False):
+        def on_tool(spoke=False, phrase=chat.TOOL_PHRASE):
             if self._cancel.is_set():
                 return
             if spoke:
                 return  # model narrated its own steps this round; no canned bridge
-            self._spoken.append(chat.TOOL_PHRASE)
-            audio = self.synth.synthesize(chat.TOOL_PHRASE)  # blocking, in worker thread
+            self._spoken.append(phrase)
+            audio = self.synth.synthesize(phrase)  # blocking, in worker thread
             asyncio.run_coroutine_threadsafe(
                 self._send(client, {"type": "audio", "data": _b64(audio),
                                     "sample_rate": SAMPLE_RATE}), loop).result()
-            send_sync({"type": "text", "text": chat.TOOL_PHRASE + " ", **origin})
+            send_sync({"type": "text", "text": phrase + " ", **origin})
 
         try:
             reply = await loop.run_in_executor(

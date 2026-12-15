@@ -1,15 +1,16 @@
 #!/usr/bin/env python3
 """Mocked test of the tool-narration bridge in chat.run_turn (no LLM, no GPU).
 
-Covers the "working out loud" behavior (system_prompt_v15):
-  1. Model narrates before its tool call  -> on_tool(spoke=True)  (no canned phrase)
-  2. Model goes straight to a tool call   -> on_tool(spoke=False) (canned phrase fires)
-  3. Multi-round loop (search -> crawl -> answer): on_tool called exactly once,
-     narration sentences flushed per round, history stays spec-valid, and the
-     final reply text is returned.
+Covers the "working out loud" behavior (system_prompt_v16):
+  1. Model narrates before its tool call  -> on_tool(spoke=True, phrase)  (no canned phrase)
+  2. Model goes straight to a tool call   -> on_tool(spoke=False, phrase) (canned bridge fires)
+  3. Multi-round loop (search -> crawl -> answer): narration sentences flushed per
+     round, history stays spec-valid, and the final reply text is returned.
   4. Empty tool result + empty final round (the silence repro): run_turn speaks
      the EMPTY_REPLY fallback instead of returning dead air.
   5. Same fallback on the tool-round cap path when the last round has no text.
+  6. Per-round bridge: on_tool fires on EVERY tool round, with the canned phrase
+     only on the non-narrated ones, rotating through chat.TOOL_PHRASES.
 
 Run: .venv/bin/python experiments/test_tool_narration.py
 """
@@ -89,7 +90,7 @@ def run_case(rounds, dispatch_result=None):
             reply = chat.run_turn(
                 [{"role": "user", "content": "test"}],
                 on_sentence=lambda s: sentences.append(s),
-                on_tool=lambda spoke=False: on_tool_args.append(spoke),
+                on_tool=lambda spoke=False, phrase="": on_tool_args.append((spoke, phrase)),
             )
     finally:
         chat._post_chat = orig_post
@@ -120,7 +121,8 @@ def main():
     reply, on_tool_args, sentences, fake = run_case(rounds, {"query": "top news", "results": []})
     ok &= check("narration tail reached on_sentence",
                 any("top stories first" in s for s in sentences))
-    ok &= check("on_tool called once with spoke=True", on_tool_args == [True])
+    ok &= check("on_tool called once with spoke=True",
+                on_tool_args == [(True, chat.TOOL_PHRASES[0])])
 
     # 1. Model narrates before the tool call -> bridge suppressed.
     print("case 1: model narrates before tool call")
@@ -132,7 +134,8 @@ def main():
          finished("stop"), DONE],
     ]
     reply, on_tool_args, sentences, fake = run_case(rounds, {"query": "top news", "results": []})
-    ok &= check("on_tool called once with spoke=True", on_tool_args == [True])
+    ok &= check("on_tool called once with spoke=True",
+                on_tool_args == [(True, chat.TOOL_PHRASES[0])])
     ok &= check("final reply returned", reply == "Here's what's happening today.")
 
     # 2. Model goes straight to the tool call -> canned bridge fires.
@@ -144,7 +147,8 @@ def main():
          finished("stop"), DONE],
     ]
     reply, on_tool_args, sentences, fake = run_case(rounds, {"query": "top news", "results": []})
-    ok &= check("on_tool called once with spoke=False", on_tool_args == [False])
+    ok &= check("on_tool called once with spoke=False",
+                on_tool_args == [(False, chat.TOOL_PHRASES[0])])
     ok &= check("final reply returned", reply == "Here's what's happening today.")
 
     # 3. Multi-round: search -> crawl -> answer (the user's news-story scenario).
@@ -170,13 +174,15 @@ def main():
             reply = chat.run_turn(
                 msgs,
                 on_sentence=lambda s: sentences.append(s),
-                on_tool=lambda spoke=False: on_tool_args.append(spoke),
+                on_tool=lambda spoke=False, phrase="": on_tool_args.append((spoke, phrase)),
             )
     finally:
         chat._post_chat = orig_post
         tools.dispatch = orig_dispatch
     ok &= check("3 LLM rounds", fake.calls == 3)
-    ok &= check("on_tool called exactly once (spoke=True)", on_tool_args == [True])
+    ok &= check("on_tool per tool round (both narrated)",
+                on_tool_args == [(True, chat.TOOL_PHRASES[0]),
+                                 (True, chat.TOOL_PHRASES[1])])
     ok &= check("both narration lines flushed",
                 any("top stories" in s for s in sentences)
                 and any("read the biggest" in s for s in sentences))
@@ -206,6 +212,8 @@ def main():
     ok &= check("fallback reached on_sentence",
                 any("couldn't get anything" in s for s in sentences))
     ok &= check("fallback returned as the reply", reply == chat.EMPTY_REPLY)
+    ok &= check("narrated round suppressed the bridge",
+                on_tool_args == [(True, chat.TOOL_PHRASES[0])])
 
     # 5. Same dead-air check on the tool-round cap path: the model loops on
     #    tool calls and its last round carries no content.
@@ -224,6 +232,28 @@ def main():
         chat.MAX_TOOL_ROUNDS = orig_cap
     ok &= check("cap hit (2 rounds)", fake.calls == 2)
     ok &= check("fallback returned at the cap", reply == chat.EMPTY_REPLY)
+    ok &= check("bridge fired every non-narrated round, rotating",
+                on_tool_args == [(False, chat.TOOL_PHRASES[0]),
+                                 (False, chat.TOOL_PHRASES[1])])
+
+    # 6. Per-round bridge (v16): the model narrates round 1 but not round 2 —
+    #    the bridge must fire only on round 2, with the next phrase in the rotation.
+    print("case 6: per-round bridge fires only on non-narrated rounds")
+    rounds = [
+        [content_delta("Let me find the top stories first. "),
+         tool_delta("web_search", {"query": "top news"}, call_id="call_1"),
+         finished("tool_calls"), DONE],
+        [tool_delta("web_crawl", {"url": "https://example.com/a"}, call_id="call_2"),
+         finished("tool_calls"), DONE],
+        [content_delta("The top story is a major one. "),
+         finished("stop"), DONE],
+    ]
+    reply, on_tool_args, sentences, fake = run_case(
+        rounds, {"ok": True, "tool": "web_crawl"})
+    ok &= check("bridge only on the non-narrated round (rotated phrase)",
+                on_tool_args == [(True, chat.TOOL_PHRASES[0]),
+                                 (False, chat.TOOL_PHRASES[1])])
+    ok &= check("final reply returned", reply == "The top story is a major one.")
 
     print()
     print("TOOL NARRATION OK" if ok else "TOOL NARRATION FAIL")
