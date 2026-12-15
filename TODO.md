@@ -103,6 +103,21 @@ fixed yet — this is the list to work through.
       *Pending:* listening test on `qwen4-35b-a3b-gguf-call` (narration length/quality on the
       real brain model unvalidated).
 
+- [x] **Silence after an EMPTY tool result** (prompt v15 + `chat.py`) — FIXED: live chat
+      (2026-12-15) on `qwen4-35b-a3b-gguf-call` repro'd it: the model narrated before the
+      crawl, the crawl came back empty, and the model ended the turn with no content → total
+      silence (user had to ask "what was your last response?"). The model's own diagnosis,
+      adopted as the fix: make narration an explicit check before EVERY call, say empty
+      results out loud, and cap it so it doesn't become running commentary. Two layers:
+      (1) prompt v15 (`#Working out loud#`): one short line before any tool call (the v14
+      "single quick call" exception is gone); an empty/error result is stated in one line,
+      then another source or an answer with what's on hand; a turn never ends without a line
+      for the user. (2) `chat.py` safety net: if `run_turn` ends with no text (empty final
+      round, or cap reached with an empty last round) it speaks `EMPTY_REPLY` ("I couldn't
+      get anything from that.") through the same on_token/on_sentence path — silence is
+      never returned to the caller. `experiments/test_tool_narration.py` cases 4–5 (mocked)
+      cover both paths; cases 0–3 unchanged.
+
 - [ ] **Unbounded context** (`chat.py`) — `messages` has no context-window management. A long
       session will exceed the model's window; llama-swap will truncate or error.
       *Fix:* track token count (approx `len(text)//4` or from `usage`); when over a threshold

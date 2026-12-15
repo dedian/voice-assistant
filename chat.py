@@ -24,6 +24,7 @@ BASE = "http://localhost:8001/v1"
 MODEL = "qwen4-35b-a3b-gguf-voice"  # one model for everything; the -call variant reasons always
                                     # at low effort, set server-side (--reasoning-effort low)
 TOOL_PHRASE = "Let me look that up."  # spoken (voice on) / printed (voice off) while tools run
+EMPTY_REPLY = "I couldn't get anything from that."  # spoken when a turn ends with no text
 SYSTEM_PROMPT_FILE = "system_prompt.txt"
 MAX_TOOL_ROUNDS = 5  # tool-call loop cap: a model that keeps calling tools
                      # (or a tool that keeps failing) can't loop forever
@@ -182,6 +183,16 @@ def run_turn(messages, on_sentence=None, on_tool=None, on_token=None, cancel=Non
             tail = "".join(buf).strip()
             if on_sentence and tail:
                 on_sentence(tail)
+            if not text:
+                # A turn that ends with no text is dead air (typically a tool
+                # came back empty and the model had nothing left to say). Speak
+                # the fallback instead of returning silence.
+                if on_token:
+                    on_token(EMPTY_REPLY)
+                if on_sentence:
+                    on_sentence(EMPTY_REPLY)
+                print(EMPTY_REPLY, end="", flush=True)
+                text = EMPTY_REPLY
             print()
             return text
         # Model wants to call a tool: record the assistant turn, run tools, feed
@@ -224,7 +235,15 @@ def run_turn(messages, on_sentence=None, on_tool=None, on_token=None, cancel=Non
     # Tool-round cap reached (a looping model kept calling tools): end the turn
     # with whatever was generated last rather than burning the GPU forever.
     print(f"[chat] tool-round cap ({MAX_TOOL_ROUNDS}) reached; ending turn", flush=True)
-    return "".join(last_content).strip() or None
+    text = "".join(last_content).strip()
+    if not text:
+        if on_token:
+            on_token(EMPTY_REPLY)
+        if on_sentence:
+            on_sentence(EMPTY_REPLY)
+        print(EMPTY_REPLY, end="", flush=True)
+        text = EMPTY_REPLY
+    return text
 
 
 def stream_reply(messages, on_sentence=None, on_token=None, cancel=None):
