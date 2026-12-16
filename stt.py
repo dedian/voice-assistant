@@ -1,20 +1,13 @@
-"""STT: speech-to-text transcription (CPU, int8).
+"""STT: speech-to-text transcription (Parakeet TDT 0.6B v3, CPU int8).
 
-Two backends, picked by the STT_MODEL env var (default "parakeet"):
-
-- "parakeet" (default): Parakeet TDT 0.6B v3, int8 ONNX via onnx-asr.
-  Non-autoregressive: ~0.67GB, loads in ~1s, and a 4.6s utterance transcribes
-  in ~0.3s on CPU (RTF ~0.07) — several times faster than whisper turbo.
-  English-only. Weights are cached locally; HF_HUB_OFFLINE is set so no
-  HuggingFace network calls are made.
-- faster-whisper sizes ("turbo", "small.en", "medium", "large-v3"): the legacy
-  backend. "turbo" (large-v3-turbo) is the most noise-robust (halves WER at low
-  SNR vs small.en), ~1.6GB, autoregressive and slower.
+Parakeet TDT 0.6B v3, int8 ONNX via onnx-asr. Non-autoregressive: ~0.67GB,
+loads in ~1s, and a 4.6s utterance transcribes in ~0.3s on CPU (RTF ~0.07).
+English-only. Weights are cached locally; HF_HUB_OFFLINE is set so no
+HuggingFace network calls are made.
 
 Usage:
     .venv/bin/python stt.py                        # benchmark on ab_streaming WAVs (known ground truth)
     .venv/bin/python stt.py path/to/file.wav       # transcribe a single file
-    .venv/bin/python stt.py --model turbo          # use the whisper backend instead
 """
 import argparse
 import os
@@ -29,13 +22,8 @@ import numpy as np
 from scipy.io import wavfile
 from scipy.signal import resample_poly
 
-PARAKEET = "parakeet"  # STT_MODEL value that selects the onnx-asr backend
 PARAKEET_ID = "nemo-parakeet-tdt-0.6b-v3"
-DEFAULT_MODEL = os.environ.get("STT_MODEL", PARAKEET)
-BEAM_SIZE = int(os.environ.get("STT_BEAM_SIZE", "5"))  # whisper backend only: 1=fastest, 5=more accurate
-DEVICE = "cpu"
-COMPUTE = "int8"
-TARGET_SR = 16000  # both backends expect 16kHz float32 mono when given an array
+TARGET_SR = 16000  # parakeet expects 16kHz float32 mono when given an array
 
 import threading
 
@@ -58,29 +46,19 @@ def _load_parakeet():
     return m
 
 
-def _load_whisper(size: str):
-    from faster_whisper import WhisperModel
-
-    t0 = time.time()
-    m = WhisperModel(size, device=DEVICE, compute_type=COMPUTE)
-    print(f"[stt] loaded {size} on {DEVICE} ({COMPUTE}) in {time.time()-t0:.1f}s")
-    return m
-
-
-def get_model(size: str = DEFAULT_MODEL):
-    """Load (once) and return the STT model: parakeet adapter or WhisperModel."""
+def get_model():
+    """Load (once) and return the STT model (Parakeet TDT 0.6B v3)."""
     global _model
     with _model_lock:
         if _model is None:
-            _model = _load_parakeet() if size == PARAKEET else _load_whisper(size)
+            _model = _load_parakeet()
     return _model
 
 
 def load_wav(path: str) -> np.ndarray:
-    """Load a WAV file as float32 mono at 16kHz (the faster-whisper array interface).
+    """Load a WAV file as float32 mono at 16 kHz, matching the real mic->STT path.
 
-    Bypasses faster-whisper's av.open file decode (PyAV 19 dropped the
-    metadata_errors kwarg it passes), and matches the real mic->STT path.
+    Decodes with scipy (libavformat) — no PyAV dependency.
     """
     sr, data = wavfile.read(path)
     if data.ndim > 1:
@@ -98,7 +76,7 @@ def load_wav(path: str) -> np.ndarray:
 
 
 def _normalize_peak(audio: np.ndarray, target: float = 0.85) -> np.ndarray:
-    """Boost quiet recordings up to a target peak so small.en doesn't drop words.
+    """Boost quiet recordings up to a target peak so STT doesn't drop words.
 
     Only ever amplifies (never shrinks already-loud audio), so a quiet laptop
     mic is brought up to a usable level without amplifying the noise floor of a
@@ -125,9 +103,10 @@ def _recognize_parakeet(model, audio: np.ndarray) -> str:
     return text or ""
 
 
-def transcribe(audio, size: str = DEFAULT_MODEL, normalize: bool = True) -> tuple[str, float, float]:
-    """audio: WAV path or float32 16kHz mono ndarray. Returns (text, elapsed, duration).
+def transcribe(audio, normalize: bool = True) -> tuple[str, float, float]:
+    """Transcribe one utterance with Parakeet. Returns (text, elapsed, duration).
 
+    audio: WAV path or float32 16kHz mono ndarray.
     normalize (default True) peak-normalizes quiet audio up to ~0.85 so low mic
     gain doesn't cost words; pass normalize=False to disable.
     """
@@ -136,15 +115,10 @@ def transcribe(audio, size: str = DEFAULT_MODEL, normalize: bool = True) -> tupl
     audio = np.asarray(audio, dtype=np.float32)
     if normalize:
         audio = _normalize_peak(audio)
-    model = get_model(size)
+    model = get_model()
     t0 = time.time()
-    if hasattr(model, "recognize"):  # parakeet adapter (onnx-asr)
-        text = _recognize_parakeet(model, audio)
-        return text, time.time() - t0, len(audio) / TARGET_SR
-    segments, info = model.transcribe(audio, language="en", beam_size=BEAM_SIZE,
-                                     vad_filter=False, condition_on_previous_text=False)
-    text = " ".join(s.text.strip() for s in segments)
-    return text, time.time() - t0, info.duration
+    text = _recognize_parakeet(model, audio)
+    return text, time.time() - t0, len(audio) / TARGET_SR
 
 
 def record_ptt(device: int = 13) -> np.ndarray:
@@ -179,7 +153,7 @@ def record_ptt(device: int = 13) -> np.ndarray:
             audio = audio[:-TARGET_SR]
     # pad ~300ms of silence: recording stops the instant Enter is pressed, so
     # a quick press can clip the last phoneme (STT then guesses the truncated
-    # word). The tail pad gives both engines room to finish it.
+    # word). The tail pad gives the model room to finish it.
     audio = np.concatenate([audio, np.zeros(int(TARGET_SR * 0.3), np.float32)])
     return audio
 
@@ -211,7 +185,7 @@ def wer(ref: str, hyp: str) -> float:
 
 # --- benchmark on the ab_streaming WAVs (clean synthetic, known text) -------
 
-def benchmark(size: str = DEFAULT_MODEL):
+def benchmark():
     import glob
     # ground truth: the full TEXTS from ab_streaming (import, don't duplicate)
     from ab_streaming import TEXTS
@@ -219,7 +193,7 @@ def benchmark(size: str = DEFAULT_MODEL):
     if not files:
         print("no ab_streaming/*.wav found — run ab_streaming.py first")
         return
-    print(f"model: {size}  device: {DEVICE} ({COMPUTE})")
+    print("model: parakeet tdt 0.6b v3 (cpu, int8)")
     print(f"{'file':45s} {'dur':>5s} {'time':>6s} {'rtf':>6s} {'WER':>6s}")
     tot_wer, tot_rtf, n = 0.0, 0.0, 0
     for f in files:
@@ -227,7 +201,7 @@ def benchmark(size: str = DEFAULT_MODEL):
         ref = TEXTS.get(key, "")
         if not ref:
             continue
-        text, elapsed, dur = transcribe(f, size)
+        text, elapsed, dur = transcribe(f)
         w = wer(ref, text)
         rtf = elapsed / dur if dur else 0
         tot_wer += w
@@ -244,14 +218,12 @@ def benchmark(size: str = DEFAULT_MODEL):
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("files", nargs="*", help="WAV files to transcribe (no files = benchmark)")
-    ap.add_argument("--model", default=DEFAULT_MODEL,
-                    help="STT backend: 'parakeet' (default) or a faster-whisper size")
     args = ap.parse_args()
 
     if args.files:
-        get_model(args.model)
+        get_model()
         for f in args.files:
-            text, elapsed, dur = transcribe(f, args.model)
+            text, elapsed, dur = transcribe(f)
             print(f"[{os.path.basename(f)}] {dur:.1f}s audio in {elapsed:.2f}s:\n{text}\n")
     else:
-        benchmark(args.model)
+        benchmark()

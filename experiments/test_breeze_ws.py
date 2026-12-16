@@ -3,9 +3,10 @@
 sentences, the way a single HTTP pass does?
 
 Background: per-sentence HTTP requests are independent generations, so tone/volume
-drifts between sentences (the bug `--tts-mode turn` fixed by sending the whole
-reply in one call). The WS session API lets us feed text as the LLM streams it
-(low first-audio latency) while holding ONE session open. But the docs only
+drifts between sentences (the bug the current default `--tts-mode stream`
+fixes by keeping one WS session open across the turn). The WS session API
+lets us feed text as the LLM streams it (low first-audio latency) while
+holding ONE session open. But the docs only
 promise cross-piece conditioning for voice-design sessions ("the opening piece
 doubles as the reference for everything after it") -- for a cloned `voice_id`
 session it is unstated whether pieces carry prosody state across each other.

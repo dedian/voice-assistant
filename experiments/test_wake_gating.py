@@ -24,12 +24,21 @@ the gating logic deterministically:
      after the last chunk is heard needs no wake phrase; after the window,
      we're back to needing one;
  14. while the client's OWN turn is in flight (LLM/TTS still running), no
-     wake phrase is needed either — and it barge-ins.
+     wake phrase is needed either — and it barge-ins;
+ 15. regression: a long utterance that STARTS inside the window but whose STT
+     completes after the window expired is still accepted (the gate is
+     evaluated against the VAD speech-onset time, not the post-STT clock).
+ 16. regression (real-world 2026-12): a user utterance that repeats the
+     assistant's own offer back ("look something up on the web" right after
+     "...or look things up on the web") is NOT a self-echo — playback ended
+     long before, so the turn goes through; the same words during playback
+     (17) or within the post-playback grace (18) ARE mic echoes -> dropped.
 
 Run:  .venv/bin/python experiments/test_wake_gating.py   (from voice-assistant/)
 """
 import asyncio
 import sys
+import time
 from pathlib import Path
 
 import numpy as np
@@ -72,6 +81,7 @@ class FakeClient:
         self.name = name
         self.ws = FakeWS()
         self.playing = False
+        self.last_playback_end = None
 
     def types(self):
         return [m["type"] for m in self.ws.sent]
@@ -103,9 +113,10 @@ def make_brain(scripts, wake=True, followup=FOLLOWUP):
     return brain
 
 
-async def utter(brain, client, loop, hands_free=True):
+async def utter(brain, client, loop, hands_free=True, speech_start=None):
     """One hands-free (or PTT) utterance through the full gate."""
-    await brain.handle_utterance(client, AUDIO, loop, hands_free=hands_free)
+    await brain.handle_utterance(client, AUDIO, loop, hands_free=hands_free,
+                                 speech_start=speech_start)
 
 
 async def main():
@@ -128,6 +139,11 @@ async def main():
         "great, thanks",                 # 13: right after playback_done -> turn
         "anything else?",                # 13: window expired -> ignored
         "actually skip that",            # 14: own turn in flight -> barge-in
+        "hey betty tell me a story",     # 15: wake -> opens window
+        "and keep going please dont stop",  # 15: starts in-window, STT lands after expiry
+        "look something up on the web",  # 16: user repeats assistant's offer -> turn
+        "or look things up on the web",  # 17: same words mid-playback -> echo
+        "what can i help you with",      # 18: within post-playback grace -> echo
     ])
     a = FakeClient("aaa", "alice")
     b = FakeClient("bbb", "bob")
@@ -265,6 +281,57 @@ async def main():
     brain.in_turn = False
     brain._turn_client = None
     brain._cancel.clear()
+
+    # 15. Regression (real-world failure): a long utterance that STARTS inside
+    #     the follow-up window, but whose STT completes after the window
+    #     expired, must still be accepted — the user began talking while
+    #     in-window, so the gate is checked against the speech-onset time.
+    await asyncio.sleep(FOLLOWUP + 0.2)   # expire any window
+    assert not brain._wake_window_open(a)
+    await utter(brain, a, loop)           # "hey betty tell me a story" -> wake
+    job = brain.queue.get_nowait()
+    assert job.text == "tell me a story", job.text
+    in_window_at = time.monotonic()       # "speech" begins while window is live
+    await asyncio.sleep(FOLLOWUP + 0.2)   # ...window expires "mid-utterance"
+    assert not brain._wake_window_open(a)
+    await utter(brain, a, loop, speech_start=in_window_at)
+    job = brain.queue.get_nowait()
+    assert job.text == "and keep going please dont stop", job.text
+
+    # 16-18. Regression (real-world 2026-12): the self-echo guard must not
+    #     drop a user utterance that merely repeats the assistant's own offer
+    #     back ("look something up on the web" right after "...or look things
+    #     up on the web"). Word overlap alone matches (~0.85), so the guard
+    #     now ALSO requires the echo to be physically plausible: the client is
+    #     playing, its turn is in flight, or the utterance STARTED within
+    #     PLAYBACK_ECHO_GRACE of the last playback_done. Seed _spoken with
+    #     the assistant's greeting so the overlap branch is actually hit.
+    brain._spoken = ["I'm Betty, your voice assistant. I can check the time, "
+                     "weather, news, or look things up on the web. What can I "
+                     "help you with?"]
+    # 16. User repeats the offer, but playback ENDED long ago -> NOT an echo;
+    #     the turn must go through. on_playback(False) opens the gate window
+    #     and stamps last_playback_end; we then back-date it past the grace.
+    brain.on_playback(a, False)
+    a.last_playback_end = time.monotonic() - 5.0   # > PLAYBACK_ECHO_GRACE (3s)
+    a.playing = False
+    await utter(brain, a, loop, speech_start=time.monotonic())
+    job = brain.queue.get_nowait()
+    assert job.text == "look something up on the web", job.text
+
+    # 17. Same words, but the client is PLAYING right now -> a genuine mic
+    #     echo: the audio is reaching the mic, so it is dropped as an echo.
+    brain.on_playback(a, True)            # playing -> gate open + echo plausible
+    await utter(brain, a, loop, speech_start=time.monotonic())
+    assert brain.queue.empty(), "mid-playback echo became a turn"
+    assert a.events("deduped") and a.events("deduped")[-1]["reason"] == "echo"
+    brain.on_playback(a, False)           # audio ends (stamps last_playback_end)
+
+    # 18. Playback JUST ended (within the 3s grace) -> still a mic echo, even
+    #     though the client is no longer playing. last_playback_end is fresh.
+    await utter(brain, a, loop, speech_start=time.monotonic())
+    assert brain.queue.empty(), "post-playback echo became a turn"
+    assert a.events("deduped") and a.events("deduped")[-1]["reason"] == "echo"
 
     print("WAKE GATING OK")
 

@@ -73,7 +73,8 @@ fixed yet — this is the list to work through.
       thinking knob exists on qwen4 anyway (its template rejects `enable_thinking`), so the
       classifier only ever decided whether a bridge phrase was spoken.
       Savings: ~80 ms/turn classifier round-trip + one less LLM dependency in the turn path.
-      `classifier_prompt.txt` stays on disk (used by the standalone `classify_ab.py` history).
+      The retired prompt is inlined in `experiments/classify_ab.py` (the standalone
+      `classifier_prompt.txt` file was removed 2026-12).
       Consequence: **no spoken bridge before the reply** (silence while the model thinks a
       little); `TOOL_PHRASE` for tool rounds is unchanged. Live check:
       `experiments/live_call_check.py`.
@@ -280,15 +281,13 @@ fixed yet — this is the list to work through.
       ~0.67 GB, loads in ~1 s, zero VRAM. `stt.py` default is now `STT_MODEL=parakeet`;
       `STT_MODEL=turbo` falls back to whisper. `onnx-asr==0.13.0` added to requirements.txt.
       See the quality caveat below before trusting it in production.
-- [ ] **Parakeet quality validation (listening test)** — A/B on the 10 real mic clips in
-      `experiments/results/stt_dump/` (whisper turbo = prior default) found the two disagree on 5:
-      clip 010 parakeet hallucinated (transcript *longer* than the 1.6 s audio: "How do I say
-      you're not going to be able to do" vs whisper "How do I start you?"), clip 006 a clear glitch
-      ("Could you s explain…"), clip 008 suspicious (parakeet appends "what we're gonna do" — could
-      be whisper truncating or parakeet hallucinating), clips 005/009 punctuation/wording diffs.
-      Known NEMO/parakeet failure mode on short noisy clips. **Listen to the clips and decide**
-      whether parakeet stays the default or whisper does until this is resolved. The padding-retry
-      in `_recognize_parakeet` only fixes *empty* results, not hallucinations.
+- [x] **Parakeet quality validation (listening test)** — done 2026-12: listened to the 10
+      `stt_dump/` clips; the "hallucinations" tracked the cutoffs — those recordings were made
+      before the `record_ptt` trailing-silence fix (1.5 s trim + ~300 ms tail pad), so the model
+      was guessing clipped words. Parakeet has since been the daily default with no issues.
+      **Decision: parakeet stays (and is now the only backend — faster-whisper removed 2026-12).**
+      The `stt_dump/` corpus is stale (cut-off recordings); re-record fresh if a future STT A/B
+      needs a real-mic baseline.
 - [x] ~~**Small-model classifier offload**~~ — **moot (2026-12): the HARD/EASY classifier was
       removed entirely** (reasoning is always-on low-effort on the `-call` model; there is no
       per-message routing left to offload).
@@ -317,13 +316,12 @@ fixed yet — this is the list to work through.
       generations, so tone/volume drifted between sentences (open-cascade sounded more
       consistent: its `BANDS` prompt shaping keeps turns to 1–2 short sentences, and it
       runs the maker's bf16 PyTorch runtime, not the q8_0 cpp port). Implemented
-      `server.py --tts-mode {auto,sentence,turn}` (2026-12): `auto` = turn for Breeze
-      (whole reply in one HTTP call → breeze-server generates it in one pass, consistent
-      prosody), sentence for Kokoro. **Pending:** live listening test with breeze-server
-      up (needs LLM evicted); if turn-mode latency feels too long, the WS session API
-      (`~/models/breeze-tts-2/bin/docs/websocket.md`) is the middle ground — feed the LLM
-      stream as it arrives, session keeps continuity. Also worth measuring: per-sentence
-      RMS/pitch drift, one-request-vs-per-sentence (extend `experiments/`).
+      `server.py --tts-mode {auto,sentence,turn}` (2026-12), then the WS session API
+      (`~/models/breeze-tts-2/bin/docs/websocket.md`) became `--tts-mode stream` and the
+      default — feed the LLM stream as it arrives, session keeps continuity. `auto`/`turn`
+      removed in the 2026-12 simplification (stream + sentence remain). **Pending:** live
+      listening test with breeze-server up (needs LLM evicted). Also worth measuring:
+      per-sentence RMS/pitch drift (extend `experiments/`).
 - [ ] **VRAM coexistence** — q8_0 needs ~4.3GB and stays resident (v0.1.7 has no
       idle-unload); the voice LLM holds ~12–14GB of the 16GB GPU. Options: run breeze
       with `--cpu` (~0.35× realtime, works now), evict the LLM before speaking
@@ -368,9 +366,9 @@ fixed yet — this is the list to work through.
       calls in one turn, the 7th is lost with no signal.
       *Fix:* speak or print a note when the cap is hit.
 
-- [ ] **`transcribe()` ignores its `sr` parameter** (`stt.py`) — signature takes `sr=16000`
-      but the faster-whisper call hardcodes `sr=16000`. A 44.1kHz array would be misread.
-      *Fix:* use the `sr` parameter in the call, or remove the parameter.
+- [x] ~~**`transcribe()` ignores its `sr` parameter**~~ — **moot: the `sr` parameter no
+      longer exists** (`transcribe(audio, size, normalize)`; inputs are 16 kHz by convention,
+      `load_wav` resamples files to `TARGET_SR`).
 
 - [ ] **`--prompt` file missing → crash** (`chat.py`) — `open(args.prompt).read()` raises
       `FileNotFoundError` with no friendly message.

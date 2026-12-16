@@ -1,10 +1,8 @@
 #!/usr/bin/env python3
-"""Routing-classifier accuracy harness.
-
-Checks how well the HARD/EASY classifier (classifier_prompt.txt) routes a
-balanced set of questions, and times the routing latency. This is the same
-prompt + logic chat.py uses per message, so it tracks routing accuracy as the
-prompt or model changes. Run: .venv/bin/python classify_ab.py
+"""Routing-classifier accuracy harness (HISTORY — the classifier was removed
+from chat.py in 2026-12; this harness keeps the retired prompt + logic for
+reruns). Checks how well the HARD/EASY classifier routes a balanced set of
+questions, and times the routing latency. Run: .venv/bin/python classify_ab.py
 Results saved to classify_ab_results.json.
 """
 # --- experiments bootstrap: repo root for core imports (tools/stt), data dirs ---
@@ -25,7 +23,20 @@ import requests
 
 BASE = "http://localhost:8001/v1"
 MODEL = "gemma4-12b-gguf"
-PROMPT = open(f"{_root}/classifier_prompt.txt").read().strip()
+# The retired HARD/EASY routing prompt (inlined here; the standalone
+# classifier_prompt.txt file was removed 2026-12).
+PROMPT = """\
+You are a routing classifier for a voice assistant.
+
+Step 1 — route the question:
+- HARD if it needs multi-step reasoning: multiple arithmetic operations, compound or percent calculations, unit conversions, multi-part logic — any problem where a careless step gives a wrong number.
+- EASY if it is a single direct fact or one trivial operation.
+- When unsure, choose HARD.
+
+Step 2 — format your reply:
+- If EASY: reply with exactly one line: EASY
+- If HARD: reply with exactly two lines. Line 1 is HARD. Line 2 is a short, natural thing you'd say as you start — 5 to 7 words, matched to the specific kind of problem: arithmetic ("Let me work through that math."), logic ("Let me think the steps through."), converting units ("Let me do that conversion."), or figuring out a number ("Let me figure that out."). Pick the one that fits the problem. No markdown, no quotes, no exclamation marks.
+"""
 
 # Questions that should route EASY (direct fact / trivial op).
 EASY = [

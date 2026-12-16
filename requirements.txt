@@ -6,8 +6,7 @@ kokoro==0.9.4
 sounddevice==0.5.6
 scipy==1.18.1
 numpy==2.5.5
-onnx-asr==0.13.0        # Parakeet TDT 0.6B v3 int8 STT — stt.py default backend (weights cached locally)
-faster-whisper==1.2.1   # legacy STT backend (stt.py --model turbo; parakeet is the default)
+onnx-asr==0.13.0        # Parakeet TDT 0.6B v3 int8 STT (stt.py; weights cached locally)
 silero-vad==6.3         # hands-free VAD (vad.py, server.py) — torch comes in via kokoro
 onnxruntime==1.32.0     # ONNX backend for silero-vad + onnx-asr (Parakeet)
 

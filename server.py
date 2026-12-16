@@ -116,7 +116,7 @@ def _b64(audio: np.ndarray) -> str:
 
 
 def _resample_to_16k(audio: np.ndarray, sr: int) -> np.ndarray:
-    """Resample float32 mono to 16 kHz (faster-whisper's expected rate).
+    """Resample float32 mono to 16 kHz (parakeet's expected rate).
 
     Browsers often ignore AudioContext({sampleRate:16000}) and run at the
     hardware rate (e.g. 48 kHz), so we resample here rather than assume 16 kHz.
@@ -246,6 +246,10 @@ class Client:
     name: str
     ws: object
     playing: bool = False   # client is playing assistant audio (client-reported)
+    # monotonic time the client last reported playback_done (None if it never
+    # played anything). Echo plausibility uses this: a mic can only hear the
+    # assistant around/briefly after real playback, not long after it ended.
+    last_playback_end: float | None = None
 
 
 @dataclass
@@ -271,13 +275,17 @@ class Brain:
     DEDUP_WINDOW = 10.0    # seconds a transcript stays "recent" for dedup
     DEDUP_RATIO = 0.85     # fuzzy-match threshold for multi-mic dedup
     ECHO_RATIO = 0.75      # word-overlap vs last spoken turn that counts as echo
+    # Seconds after playback_done a mic can still be hearing the assistant
+    # (client audio buffer + AEC convergence + STT lag). The self-echo guard
+    # only fires while an echo is physically plausible — see _is_self_echo.
+    PLAYBACK_ECHO_GRACE = 3.0
     HISTORY_TAIL = 20      # non-system messages sent to a late joiner
     WAKE_HARD_CAP = 60.0   # a follow-up window never lives longer than this,
                            # however many in-window utterances re-arm it
     EARCON_ECHO_WINDOW = 5.0  # seconds an earcon stays "recent" for echo drops
 
     def __init__(self, voice="af_heart", tts_device="auto", model="qwen4-35b-a3b-gguf-voice",
-                 tts_backend="kokoro", breeze_url=BREEZE_URL, tts_mode="auto",
+                 tts_backend="kokoro", breeze_url=BREEZE_URL, tts_mode="stream",
                  tts_pause_ms=300, wake_name="betty", followup_seconds=10.0,
                  wake_enabled=True, wake_aliases=()):
         chat.MODEL = model
@@ -295,16 +303,14 @@ class Brain:
             self.synth = BreezeSynthesizer(voice=voice, url=breeze_url)
         else:
             self.synth = Synthesizer(voice=voice, device=tts_device)
-        # TTS granularity: "sentence" = one synth call per sentence (lowest
-        # first-audio latency, but each sentence is an independent generation,
-        # so tone/volume can drift between them); "turn" = one call for the
-        # whole reply (breeze-server generates a single text in one pass —
-        # pieces past --split-chars are conditioned on the previous one — so
-        # prosody stays consistent; first audio waits for the full LLM output).
-        # "auto": Breeze streams well enough to afford "turn"; CPU Kokoro takes
-        # seconds on a full paragraph, so it keeps "sentence".
-        if tts_mode == "auto":
-            tts_mode = "turn" if tts_backend == "breeze" else "sentence"
+        # TTS granularity: "stream" (default) = one Breeze WS session per turn —
+        # sentences are fed in as the LLM produces them (streaming first-audio
+        # latency) while the session keeps the voice conditioning across pieces,
+        # so prosody stays continuous. "sentence" = one synth call per sentence
+        # (lowest latency, but each sentence is an independent generation, so
+        # tone/volume can drift between them). stream is Breeze-only: with the
+        # kokoro backend (or if the WS session fails to open) it falls back to
+        # sentence HTTP synthesis.
         self.tts_mode = tts_mode
         self.tts_backend = tts_backend
         self.tts_pause_ms = tts_pause_ms
@@ -392,10 +398,18 @@ class Brain:
 
     # --- wake-word gating (hands-free) --------------------------------------
 
-    def _wake_window_open(self, client: Client) -> bool:
-        """True if this client is inside its follow-up window (no wake needed)."""
+    def _wake_window_open(self, client: Client, at: float | None = None) -> bool:
+        """True if this client was inside its follow-up window at time `at`
+        (default: now) — no wake phrase needed.
+
+        `at` lets the gate be evaluated against when the utterance STARTED
+        rather than when STT finished: a long utterance that begins inside
+        the window must not be dropped just because the window expired
+        mid-sentence (the user did intend to talk to us)."""
         win = self._wake_windows.get(client.id)
-        return win is not None and time.monotonic() < win[1]
+        if win is None:
+            return False
+        return (time.monotonic() if at is None else at) < win[1]
 
     def _wake_window_start(self, client: Client):
         """Open a fresh follow-up window (wake phrase heard, or wake-initiated
@@ -433,6 +447,8 @@ class Brain:
         followup_seconds after the last chunk ends on the client.
         """
         client.playing = started
+        if not started:
+            client.last_playback_end = time.monotonic()
         print(f"[playback] {client.name}: {'start' if started else 'done'}",
               flush=True)
         if not started and self.wake is not None:
@@ -467,17 +483,35 @@ class Brain:
                 return True
         return False
 
-    def _is_self_echo(self, text: str) -> bool:
+    def _is_self_echo(self, text: str, client: Client | None = None,
+                      speech_start: float | None = None) -> bool:
         """True if the transcript is mostly what the assistant just spoke.
 
-        Guards the loop where a mic hears the assistant's voice from another
-        device's speakers and submits it back as a user turn (the speaking
-        device itself is gated client-side while its own TTS plays). The
-        reference is everything spoken so far — thinking/tool phrases plus the
-        reply sentences the TTS worker has already sent (so it also covers an
-        echo captured MID-turn, not just after the turn ends) — so a captured
-        fragment of any of it still matches. `list()` snapshots the reference
-        because the TTS worker thread appends to it concurrently.
+        Guards the loop where a mic hears the assistant's voice from speakers
+        (this device despite AEC, or another device in the room) and submits it
+        back as a user turn. The reference is everything spoken so far —
+        thinking/tool phrases plus the reply sentences the TTS worker has
+        already sent (so it also covers an echo captured MID-turn, not just
+        after the turn ends) — so a captured fragment of any of it still
+        matches. `list()` snapshots the reference because the TTS worker
+        thread appends to it concurrently.
+
+        Word overlap alone is NOT sufficient (real-world 2026-12): a user who
+        repeats the assistant's own offer back — "look something up on the web"
+        right after "...or look things up on the web" — scores ~0.85 overlap
+        and got silently dropped, twice in a row. Overlap can't tell "mic
+        heard Betty" from "user echoed Betty", but PHYSICS can: a mic can only
+        hear the assistant while (or shortly after) the audio is actually
+        reaching the device. So a high-overlap transcript is only treated as an
+        echo when an echo is plausible:
+
+          - the client is playing audio right now, or
+          - this client's turn is still in flight (TTS may be streaming), or
+          - the utterance STARTED (VAD onset) no more than PLAYBACK_ECHO_GRACE
+            after the client's last playback_done (buffer/AEC/STT lag).
+
+        An utterance that began well after playback ended is the user talking,
+        not a mic echo — however many of the assistant's words it contains.
         """
         spoken = " ".join(list(self._spoken))
         if not spoken:
@@ -487,12 +521,25 @@ class Brain:
         if len(words) < 4:
             return False
         ref = {w for w in re.findall(r"[a-z0-9']+", spoken.lower()) if len(w) > 1}
-        return sum(w in ref for w in words) / len(words) >= self.ECHO_RATIO
+        if sum(w in ref for w in words) / len(words) < self.ECHO_RATIO:
+            return False
+        # Overlap matches — now require a physically plausible echo source.
+        if client is not None:
+            if client.playing or self._turn_in_flight_for(client):
+                return True
+            end = client.last_playback_end
+            if end is None or speech_start is None:
+                # No playback evidence either way: don't drop on overlap alone.
+                return False
+            return speech_start <= end + self.PLAYBACK_ECHO_GRACE
+        # No client context (tests): fall back to overlap-only, old behaviour.
+        return True
 
     # --- captured utterance (PTT or VAD endpoint) ---------------------------
 
     async def handle_utterance(self, client: Client, audio: np.ndarray, loop,
-                               hands_free: bool = False):
+                               hands_free: bool = False,
+                               speech_start: float | None = None):
         """STT one captured utterance; wake-gate (hands-free); dedup; submit.
 
         hands_free=True (the `chunk` path) additionally applies wake-word
@@ -500,6 +547,11 @@ class Brain:
         or arrive inside the client's follow-up window, or it is dropped
         (`ignored`) without reaching the LLM — and without triggering barge-in.
         Typed text and PTT audio bypass the gate entirely.
+
+        speech_start: monotonic time the utterance's speech BEGAN (VAD onset),
+        if known. The follow-up window is checked against this instead of the
+        post-STT clock, so a long utterance that starts in-window survives
+        even if the window expires mid-sentence.
         """
         heard, elapsed, _dur = await loop.run_in_executor(None, transcribe, audio)
         heard = heard.strip()
@@ -517,7 +569,8 @@ class Brain:
             # listener's point of view the conversation is active until the
             # audio stops sounding — server-side completion (LLM/TTS done,
             # audio sent) is an implementation detail.
-            in_window = (self._wake_window_open(client) or client.playing
+            in_window = (self._wake_window_open(client, at=speech_start)
+                         or client.playing
                          or self._turn_in_flight_for(client))
             matched = self.wake.matches(heard)
             if in_window:
@@ -553,19 +606,24 @@ class Brain:
                                       "reason": "echo"})
             await self._send(client, {"type": "done", **self._origin(client)})
             return
+        # Self-echo BEFORE dedup: the mic can hear the assistant's own voice
+        # (AEC isn't perfect; other devices' speakers leak too), and that
+        # leaked transcript must never enter the dedup history — otherwise a
+        # user utterance similar to what Betty just said gets dropped as a
+        # "duplicate" of the assistant's own sentence (real-world 2026-12).
+        if self._is_self_echo(heard, client=client, speech_start=speech_start):
+            print(f"[echo] dropped self-echo: {heard[:50]!r} (from {client.name})",
+                  flush=True)
+            await self._send(client, {"type": "deduped", "text": heard,
+                                      "reason": "echo"})
+            await self._send(client, {"type": "done", **self._origin(client)})
+            return
         if self._is_duplicate(heard):
             # Another device already asked this (multi-mic echo).
             print(f"[dedup] dropped near-duplicate: {heard[:50]!r} "
                   f"(from {client.name})", flush=True)
             await self._send(client, {"type": "deduped", "text": heard,
                                       "reason": "duplicate"})
-            await self._send(client, {"type": "done", **self._origin(client)})
-            return
-        if self._is_self_echo(heard):
-            print(f"[echo] dropped self-echo: {heard[:50]!r} (from {client.name})",
-                  flush=True)
-            await self._send(client, {"type": "deduped", "text": heard,
-                                      "reason": "echo"})
             await self._send(client, {"type": "done", **self._origin(client)})
             return
         self._trigger_barge_in(client, heard)
@@ -636,21 +694,16 @@ class Brain:
             send_sync({"type": "text", "text": tok, **origin})
 
         # TTS granularity is self.tts_mode (see __init__): "sentence" feeds
-        # each sentence to the queue as the LLM completes it; "turn" collects
-        # the whole reply and enqueues it as ONE item after the LLM finishes
-        # (one breeze-server generation = consistent prosody across sentences).
+        # each sentence to the queue as the LLM completes it; "stream" does the
+        # same, but the worker runs one Breeze WS session for the whole turn.
         # Either way one worker thread keeps the audio chunks ordered, and
         # `done` waits for the queue to drain so clients see the turn end only
         # after all its audio.
         tts_q: "queue.Queue[str | None]" = queue.Queue()
-        parts: list[str] = []  # turn mode: sentences collected from the LLM
         parts_done = threading.Event()  # stream mode: LLM finished feeding
 
         def on_sentence(s):
-            if self.tts_mode == "turn":
-                parts.append(s)
-            else:
-                tts_q.put(s)
+            tts_q.put(s)
 
         def tts_worker():
             while True:
@@ -793,8 +846,6 @@ class Brain:
             await self._send(client, {"type": "error", "error": str(e)})
             await self._send(client, {"type": "done", **origin})
             return
-        if self.tts_mode == "turn" and parts and not self._cancel.is_set():
-            tts_q.put(" ".join(parts))  # one generation for the whole reply
         parts_done.set()  # stream mode: no more sentences will arrive
         tts_q.put(None)
         await loop.run_in_executor(None, tts_thread.join)  # drain: audio before `done`
@@ -907,8 +958,12 @@ async def handle_client(ws, brain: Brain, client: Client):
                             gate = vad.VadGate()
                         utterances = await loop.run_in_executor(None, gate.feed, audio)
                         for utt in utterances:
+                            # last_onset = when this utterance's speech began;
+                            # the wake window is checked against it, not the
+                            # post-STT clock (long utterances straddle expiry).
                             await brain.handle_utterance(client, utt, loop,
-                                                         hands_free=True)
+                                                         hands_free=True,
+                                                         speech_start=gate.last_onset)
                 elif t == "cmd":
                     await brain.submit(Job("cmd", client, cmd=msg.get("cmd", ""),
                                            args=(msg.get("args") or "").strip()))
@@ -962,14 +1017,12 @@ def main():
                         help="Kokoro in-process, or Breeze TTS 2 via breeze-server")
     parser.add_argument("--breeze-url", default=BREEZE_URL,
                         help="breeze-server base URL (with --tts-backend breeze)")
-    parser.add_argument("--tts-mode", default="stream", choices=["auto", "sentence", "turn", "stream"],
-                        help="TTS granularity: 'sentence' = one call per sentence "
-                             "(lowest latency, prosody may drift between sentences); "
-                             "'turn' = one call for the whole reply (consistent "
-                             "prosody, first audio waits for the full LLM output); "
-                             "'stream' = Breeze WS session, one connection per turn "
-                             "(streaming latency + consistent prosody); "
-                             "'auto' = turn for breeze, sentence for kokoro")
+    parser.add_argument("--tts-mode", default="stream", choices=["sentence", "stream"],
+                        help="TTS granularity: 'stream' (default) = Breeze WS session, "
+                             "one connection per turn (streaming latency + consistent "
+                             "prosody); 'sentence' = one call per sentence (lowest "
+                             "latency, prosody may drift between sentences). stream "
+                             "falls back to sentence synthesis with the kokoro backend.")
     parser.add_argument("--tts-pause-ms", type=int, default=300,
                         help="silence inserted between TTS pieces in 'stream' mode "
                              "(the WS session generates each piece with no pause)")

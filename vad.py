@@ -22,6 +22,7 @@ possibly empty) so the caller can hand them to STT.
 Model: silero-vad (MIT, ~2 MB ONNX) via the package's OnnxWrapper
 (onnxruntime, CPU, 1 thread).
 """
+import time
 from collections import deque
 
 import numpy as np
@@ -53,6 +54,7 @@ class VadGate:
         self._speech_ms = 0.0
         self._silence_ms = 0.0
         self._utt_ms = 0.0
+        self._last_onset: float | None = None   # monotonic time of speech onset
 
     # --- internals --------------------------------------------------------
 
@@ -63,6 +65,17 @@ class VadGate:
         self._speech_ms = 0.0
         self._silence_ms = 0.0
         self._utt_ms = 0.0
+
+    @property
+    def last_onset(self) -> float | None:
+        """Monotonic time the current (or most recent) utterance's speech
+        began, or None if no speech has been seen yet.
+
+        The wake gate evaluates the follow-up window against THIS instead of
+        the post-STT clock: a long utterance that starts inside the window
+        must not be dropped just because the window expired mid-sentence.
+        """
+        return self._last_onset
 
     def _window(self, win: np.ndarray) -> float:
         """Speech probability for one 512-sample window."""
@@ -88,6 +101,7 @@ class VadGate:
             if prob >= self.threshold:
                 if not self._in_speech:
                     self._in_speech = True
+                    self._last_onset = time.monotonic()
                     self._buf = list(self._preroll)   # keep onset consonants
                 self._buf.append(win)
                 self._speech_ms += WINDOW_MS
@@ -111,18 +125,3 @@ class VadGate:
                     done.append(self._endpoint())
         self._residual = data[n_win * WINDOW:]
         return done
-
-    def reset(self):
-        """Drop any partial utterance (e.g. after barge-in / playback).
-
-        Deliberately NOT wired into the barge-in / `stop` path: the gate
-        self-cleans when an utterance is yielded (_endpoint -> _reset_utterance),
-        and a voice-triggered barge-in always arrives on an already-yielded
-        utterance, so there is no stale state to clear. Resetting on an explicit
-        `stop` would instead TRUNCATE a user utterance in progress (dropping the
-        pre-stop audio), which is worse than letting the full utterance through.
-        Kept for manual / testing use.
-        """
-        self._residual = np.zeros(0, np.float32)
-        self._preroll.clear()
-        self._reset_utterance()

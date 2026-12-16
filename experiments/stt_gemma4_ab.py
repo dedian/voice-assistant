@@ -1,10 +1,10 @@
-"""A/B: gemma4-12b audio transcription (STT) vs faster-whisper (current STT).
+"""A/B: gemma4-12b audio transcription (STT) vs parakeet (current STT).
 
 Feasibility test for using gemma4-12b as both the brain AND the STT engine
 (one model loaded, no separate Whisper). Synthesizes assistant-style utterances
 with our own Kokoro TTS (known ground truth), then transcribes each with:
   (a) gemma4-12b via llama-server's OpenAI /v1/audio/transcriptions, and
-  (b) faster-whisper via stt.py (the current production STT).
+  (b) parakeet via stt.py (the current production STT).
 
 Reports word-error-rate (vs ground truth) and wall-clock time side by side.
 
@@ -113,18 +113,18 @@ def main():
     load_s = warmup(wavs[UTTERANCES[0]])
     print(f"  model ready in {load_s:.1f}s\n", flush=True)
 
-    print(f"loading faster-whisper ({stt.DEFAULT_MODEL})...", flush=True)
+    print("loading parakeet (stt.py)...", flush=True)
     stt.get_model()
 
     print(f"\n{'='*78}")
-    print(f"{'utterance':38s} {'whisper WER':>12s} {'gemma4 WER':>12s}")
+    print(f"{'utterance':38s} {'parakeet WER':>12s} {'gemma4 WER':>12s}")
     print(f"{'='*78}")
     results = []
-    w_sum = {"whisper": 0.0, "gemma": 0.0}
-    t_sum = {"whisper": 0.0, "gemma": 0.0}
+    w_sum = {"parakeet": 0.0, "gemma": 0.0}
+    t_sum = {"parakeet": 0.0, "gemma": 0.0}
     for u in UTTERANCES:
         wav_bytes = wavs[u]
-        # faster-whisper (current STT) — decode 16k WAV bytes to a float32 ndarray
+        # parakeet (current STT) — decode 16k WAV bytes to a float32 ndarray
         _, pcm = wavfile.read(io.BytesIO(wav_bytes))
         a16 = pcm.astype(np.float32) / 32768.0
         wt, wtime, _ = stt.transcribe(a16)
@@ -135,23 +135,23 @@ def main():
 
         ww = stt.wer(u, wt)
         gw = stt.wer(u, gt)
-        w_sum["whisper"] += ww
+        w_sum["parakeet"] += ww
         w_sum["gemma"] += gw
-        t_sum["whisper"] += wtime
+        t_sum["parakeet"] += wtime
         t_sum["gemma"] += gtime
-        results.append({"utt": u, "whisper": wt, "gemma": gt,
-                        "whisper_wer": ww, "gemma_wer": gw,
-                        "whisper_s": wtime, "gemma_s": gtime})
+        results.append({"utt": u, "parakeet": wt, "gemma": gt,
+                        "parakeet_wer": ww, "gemma_wer": gw,
+                        "parakeet_s": wtime, "gemma_s": gtime})
         print(f"{u[:38]:38s} {ww:>11.1%} {gw:>11.1%}")
         print(f"    ref:    {u}")
-        print(f"    whisper:{' ':8s}{wt}   ({wtime:.2f}s)")
+        print(f"    parakeet:{' ':8s}{wt}   ({wtime:.2f}s)")
         print(f"    gemma4: {' ':8s}{gt}   ({gtime:.2f}s)")
         print()
 
     n = len(UTTERANCES)
     print(f"{'='*78}")
-    print(f"avg WER   whisper: {w_sum['whisper']/n:.1%}   gemma4: {w_sum['gemma']/n:.1%}")
-    print(f"avg time  whisper: {t_sum['whisper']/n:.2f}s   gemma4: {t_sum['gemma']/n:.2f}s")
+    print(f"avg WER   parakeet: {w_sum['parakeet']/n:.1%}   gemma4: {w_sum['gemma']/n:.1%}")
+    print(f"avg time  parakeet: {t_sum['parakeet']/n:.2f}s   gemma4: {t_sum['gemma']/n:.2f}s")
     print(f"(gemma4 load/warmup excluded from per-utterance time; took {load_s:.1f}s)")
 
     OUT_DIR.mkdir(exist_ok=True)

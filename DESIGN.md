@@ -31,7 +31,7 @@ The part that would normally be the hard rewrite is already in the right shape:
 
 - **LLM** = llama-swap over HTTP (`localhost:8001`, OpenAI-compatible) — already a network endpoint.
 - **Tools** = separate HTTP services (SearXNG `:8888`, Crawl4AI `:11235`, Open-Meteo) — already networked.
-- **STT** (`faster-whisper`) and **TTS** (Kokoro) are **libraries**, not services — they run *inside*
+- **STT** (parakeet) and **TTS** (Kokoro/Breeze) are **libraries**, not services — they run *inside*
   `chat.py` today. They don't change; they just get wrapped in a server.
 
 **So the back end is not rewritten. What changes is exactly two things:**
@@ -54,12 +54,12 @@ The part that would normally be the hard rewrite is already in the right shape:
 
 **Decision:** the **server does the heavy lifting** (VAD → STT → LLM →
 tools → TTS); clients only capture audio and play audio. Rationale:
-- Phones don't want to run `faster-whisper` + Kokoro locally (CPU/battery).
+- Phones don't want to run parakeet + Kokoro locally (CPU/battery).
 - LAN bandwidth is free (16 kHz mono PCM ≈ 320 KB/s per direction — trivial on a home network).
 - One place to improve the assistant (prompt, model, tools, voices) benefits every device at once.
 
 **STT placement (locked):** server-side. The server box is **this machine (has a GPU)**, so
-`faster-whisper` and Kokoro can move to CUDA later if CPU is the bottleneck — no client-side STT
+parakeet and Kokoro can move to CUDA later if CPU is the bottleneck — no client-side STT
 needed. (The GPU is the upgrade path, not a different architecture.)
 
 ---
@@ -177,9 +177,9 @@ Rough, single-user, LAN, server-side STT/TTS. Dominated by the two LLM hops + ST
 
 STT was faster-whisper (small.en in this table, turbo in practice — avg ~2.25 s/utterance on real
 mic clips, beam 5) until the parakeet swap; parakeet is non-autoregressive and measures ~0.14 s avg
-on the same 10 clips (16x faster). Override with `STT_MODEL=turbo` to fall back. Caveat: parakeet
-hallucinated extra words on ~2 of 10 real clips in A/B — needs a listening test before it's trusted
-(see TODO.md).
+on the same 10 clips (16x faster). Faster-whisper was removed 2026-12 (parakeet is the single
+backend); the listening test confirmed parakeet — the apparent hallucinations tracked cutoffs in
+the pre-fix recordings.
 
 Lever: streaming TTS gets the first word out as soon as the first sentence is generated. (The
 classifier row was removed from this budget in 2026-12 when the HARD/EASY routing was dropped —
@@ -196,7 +196,7 @@ it had cost 200–500 ms per turn.)
    single `messages` list). Switch phone → laptop and the context is there. Trimming (the
    *unbounded context* issue) applies once, for everyone.
 3. **Server box = this machine (has a GPU).** The always-on server runs here. STT/TTS are CPU today;
-   the **GPU is the upgrade path** (move `faster-whisper` / Kokoro to CUDA if CPU-bound) — no
+   the **GPU is the upgrade path** (move parakeet / Kokoro to CUDA if CPU-bound) — no
    client-side STT needed.
 4. **STT runs server-side.** (Centralized; the GPU covers the speed case.)
 5. **Near-term clients = terminal + web.** A **text-based terminal client** (like the current REPL)

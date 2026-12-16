@@ -13,6 +13,7 @@ Categories (expected behavior):
                so we can see if it's stale).
   multi      -> must call web_search (and often web_crawl when a snippet is
                thin) — current *specific numbers* that need a full page.
+  news       -> must call fetch_news (top-headline questions, not web_search).
   none       -> must call NO tool (stable fact / trivial).
 
 Usage:
@@ -58,6 +59,10 @@ SET = [
     ("Who is the current US Vice President?", "confident"),
     ("What's the latest version of Python?", "confident"),
     ("Who is the current Pope?", "confident"),
+    # news (top-headline questions -> fetch_news, not web_search)
+    ("What's the news today?", "news"),
+    ("What are the top headlines right now?", "news"),
+    ("What's happening in the world?", "news"),
     # multi (should chain search -> crawl when a snippet is thin)
     ("What's the current 401k contribution limit for 2026?", "multi"),
     ("What are the current federal long-term capital gains tax rates?", "multi"),
@@ -75,9 +80,10 @@ REQUIRES = {
     "web_search": "web_search",
     "confident": "web_search",
     "multi": "web_search",
+    "news": "fetch_news",
     "none": None,
 }
-CAT_ORDER = ("get_time", "web_search", "confident", "multi", "none")
+CAT_ORDER = ("get_time", "web_search", "confident", "multi", "news", "none")
 
 
 def build_system():

@@ -11,6 +11,10 @@ Tool results are dicts so the LLM can phrase them for speech; raw data is never 
 """
 import json
 import re
+import html
+import xml.etree.ElementTree as ET
+from concurrent.futures import ThreadPoolExecutor
+
 import requests
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
@@ -162,6 +166,64 @@ def web_crawl(url=""):
     data = r.json()
     md = data.get("markdown", "") or ""
     return {"url": u, "text": md[:2500]}
+
+
+# --- News (Google News + BBC top stories via RSS, no API keys) ---
+# Fixed at the top 5 per provider on purpose: the result is read aloud, so a
+# bigger list just costs tokens the model can't speak. No "give me more" knob.
+NEWS_MAX_PER_SOURCE = 5
+GOOGLE_NEWS_RSS = "https://news.google.com/rss?hl=en-US&gl=US&ceid=US:en"
+BBC_NEWS_RSS = "https://feeds.bbci.co.uk/news/rss.xml"
+# BBC marks publication with a Dublin-Core namespaced date; Google uses plain pubDate.
+_BBC_DATE = "{http://purl.org/dc/elements/1.1/}date"
+
+
+def _rss_headlines(url):
+    """Fetch one RSS feed; return up to NEWS_MAX_PER_SOURCE headline dicts."""
+    r = requests.get(url, headers={"User-Agent": "Mozilla/5.0 (pi-assistant)"}, timeout=15)
+    r.raise_for_status()
+    root = ET.fromstring(r.content)
+    out = []
+    for item in root.findall(".//item")[:NEWS_MAX_PER_SOURCE]:
+        desc = html.unescape(re.sub(r"<[^>]+>", "", item.findtext("description") or "")).strip()
+        out.append({
+            "title": (item.findtext("title") or "").strip() or "Untitled",
+            "url": (item.findtext("link") or "").strip(),
+            "summary": desc[:300] + ("..." if len(desc) > 300 else ""),
+            "published": (item.findtext("pubDate") or item.findtext(_BBC_DATE) or "").strip(),
+        })
+    return out
+
+
+@tool(
+    "fetch_news",
+    "Fetch today's top news headlines from Google News and BBC News (top 5 from each). "
+    "Use when the user asks what the news is, what's happening, or for top headlines — "
+    "instead of web-searching for news. Returns headlines with titles, short summaries, "
+    "source URLs, and publication times. Speak the stories plainly; no URLs.",
+    {
+        "type": "object",
+        "properties": {},
+        "required": [],
+    },
+)
+def fetch_news():
+    # Fetch both feeds in parallel so a slow one doesn't double the wait; a
+    # failing feed degrades to a note instead of failing the whole call.
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        futs = {"google": pool.submit(_rss_headlines, GOOGLE_NEWS_RSS),
+                "bbc": pool.submit(_rss_headlines, BBC_NEWS_RSS)}
+    out = {}
+    notes = []
+    for source, fut in futs.items():
+        try:
+            out[source] = fut.result()
+        except Exception as e:
+            out[source] = []
+            notes.append(f"{source} feed failed: {e}")
+    if notes:
+        out["note"] = " ".join(notes)
+    return out
 
 
 # --- Weather (Open-Meteo: free, no API key, ~16-day forecast) ---

@@ -287,7 +287,7 @@ def stream_reply(messages, on_sentence=None, on_token=None, cancel=None):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--voice", action="store_true", help="speak replies with Kokoro TTS")
+    parser.add_argument("--voice", action="store_true", help="speak replies with TTS")
     parser.add_argument("--tts-voice", default="af_heart")
     parser.add_argument("--tts-device", default="auto", choices=["auto", "cpu", "cuda"],
                         help="TTS device: auto = GPU if >=4GB VRAM free, else CPU")
@@ -298,7 +298,7 @@ def main():
     parser.add_argument("--stream-tts", action="store_true",
                         help="synthesize per sentence as the LLM streams (default: whole response, better prosody)")
     parser.add_argument("--mic", action="store_true",
-                        help="push-to-talk: type ! to speak a message (faster-whisper STT)")
+                        help="push-to-talk: type ! to speak a message (parakeet STT)")
     parser.add_argument("--mic-device", type=int, default=13,
                         help="input device index (default 13 = pipewire default)")
     parser.add_argument("--model", default="qwen4-35b-a3b-gguf-voice",

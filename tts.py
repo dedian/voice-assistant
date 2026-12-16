@@ -353,7 +353,8 @@ class BreezeWSSession:
     A single session keeps the streaming voice conditioning across every piece
     of a turn, so sentences spoken as separate pieces still sound like one
     continuous utterance. The HTTP /v1/audio/speech path re-conditions per
-    call, which is what made per-sentence audio drift (see --tts-mode turn).
+    call, which is what made per-sentence audio drift (hence the default
+    --tts-mode stream).
 
     Lifecycle (protocol: ~/models/breeze-tts-2/bin/docs/websocket.md):
         open()    connect, wait 'ready', send 'start', wait 'started'
