@@ -91,6 +91,7 @@ import subprocess
 import threading
 import time
 from dataclasses import dataclass
+from datetime import date
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
@@ -291,6 +292,8 @@ class Brain:
         chat.MODEL = model
         self.model = model
         self.system = chat.build_system(open(chat.SYSTEM_PROMPT_FILE).read().strip())
+        self._sys_mtime_ns = os.stat(chat.SYSTEM_PROMPT_FILE).st_mtime_ns
+        self._sys_date = date.today()  # for the midnight rollover check in _maybe_reload_system
         self.messages = [{"role": "system", "content": self.system}]
         if tts_backend == "breeze":
             # Kokoro voice names mean nothing to Breeze — fall back to its
@@ -676,12 +679,31 @@ class Brain:
         await self._send(client, {"type": "audio", "data": _b64(audio),
                                   "sample_rate": SAMPLE_RATE})
 
+    def _maybe_reload_system(self):
+        """Pick up edits to system_prompt.txt between turns (mtime check only),
+        and refresh the injected 'Today is …' date when the calendar day rolls over."""
+        try:
+            st = os.stat(chat.SYSTEM_PROMPT_FILE)
+        except OSError:
+            return
+        day_rolled = date.today() != self._sys_date
+        if st.st_mtime_ns != self._sys_mtime_ns or day_rolled:
+            new = open(chat.SYSTEM_PROMPT_FILE).read().strip()
+            if new:  # never clobber a good prompt with a half-written file
+                self._sys_mtime_ns = st.st_mtime_ns
+                self.system = chat.build_system(new)
+                self._sys_date = date.today()
+                self.messages[0]["content"] = self.system
+                print("[server] system prompt reloaded" +
+                      (" (date rollover)" if day_rolled else ""), flush=True)
+
     async def _turn(self, job: Job):
         client = job.client
         loop = asyncio.get_running_loop()
         origin = self._origin(client)
         self._cancel.clear()  # fresh turn: a previous barge-in must not abort this one
         self._spoken = []   # reset the echo-guard reference for this turn
+        self._maybe_reload_system()
         hist_mark = len(self.messages)  # truncate point if the turn errors mid-way
         self.messages.append({"role": "user", "content": job.text})
         await self._broadcast({"type": "user", "text": job.text, **origin})

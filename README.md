@@ -38,7 +38,7 @@ data/results live under `experiments/`.
 | `tts.py` | TTS backends: Breeze TTS 2 HTTP/WS clients (`BreezeSynthesizer`/`BreezeSpeaker`, default) + Kokoro-82M (`Synthesizer`/`Speaker`, fallback) |
 | `run-breeze-server.sh` | Starts breeze-server (Breeze TTS 2 q4_k-dd2, Vulkan) on `:8137` for `--tts-backend breeze` |
 | `web/index.html` | Browser client (mic capture, barge-in, chat UI) served by `server.py` over the same port as the WS |
-| `system_prompt.txt` | Current best system prompt |
+| `system_prompt.txt` | Current best system prompt (hot-reloaded by `server.py` between turns) |
 | `.venv/` | Python 3.12 venv (uv-managed): kokoro, sounddevice, scipy, numpy, onnx-asr, websockets |
 | `requirements.txt` | Pinned dependencies |
 
@@ -63,6 +63,8 @@ run them from anywhere:
 ### System prompt (v13, current)
 
 The live prompt is `system_prompt.txt` (repo root). v13 restructures the same content as v11 into Alibaba-style headed sections, which A/B'd at-or-above v11 on qwen4 (see iteration history):
+
+**Hot-reload (2026-12):** `server.py` stats the file at the start of every turn and re-reads it when the mtime changes, so prompt edits take effect on the next turn **without a restart** (the injected date line refreshes too). `/prompt` prints the currently active prompt, so it doubles as verification. A file that reads empty (half-written edit) is ignored and the last good prompt is kept.
 
 - **#Context#** — spoken aloud by TTS; the listener hears every word, sees no text
 - **#Objective#** — answer quickly and correctly in the fewest words that fully cover it

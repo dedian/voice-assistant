@@ -59,7 +59,7 @@ def tools_schema():
                 "type": "string",
                 "description": (
                     "IANA timezone name, e.g. 'America/Chicago' or 'Europe/London'. "
-                    "Leave empty to use the assistant's local time."
+                    "Leave empty to use the household timezone (America/Chicago)."
                 ),
             }
         },
@@ -67,7 +67,7 @@ def tools_schema():
     },
 )
 def get_time(timezone=""):
-    tz_name = (timezone or "").strip() or _local_tz()
+    tz_name = (timezone or "").strip() or WEATHER_TZ  # household timezone, not the machine's
     try:
         now = datetime.now(ZoneInfo(tz_name))
     except Exception:
@@ -81,12 +81,6 @@ def get_time(timezone=""):
     }
 
 
-def _local_tz():
-    try:
-        return str(datetime.now().astimezone().tzinfo)
-    except Exception:
-        return "UTC"
-
 
 def _searx_search(params):
     r = requests.get(f"{SEARXNG_URL}/search", params=params, timeout=15)
@@ -95,7 +89,7 @@ def _searx_search(params):
 
 @tool(
     "web_search",
-    "Search the web. Use this for current events, recent news, or any fact you're not confident about or that may have changed. Returns the top results with titles and short snippets. For 'recent'/'latest'/'this week'/'this month' questions, set time_range so the results are fresh.",
+    "Search the web. Use this for current events, recent news, or any fact you're not confident about or that may have changed. Returns the top results with titles and short snippets. For 'today'/'recent'/'latest'/'this week'/'this month'/'this year' questions, set time_range so the results are fresh.",
     {
         "type": "object",
         "properties": {
@@ -108,7 +102,7 @@ def _searx_search(params):
                 "enum": ["day", "week", "month", "year"],
                 "description": (
                     "Optional. Restrict to results from this window. Use for recency: "
-                    "'recent'/'latest'/'today' -> day or week; 'this week' -> week; "
+                    "'today' -> day; 'recent'/'latest' -> week; 'this week' -> week; "
                     "'this month' -> month; 'this year' -> year. Omit for general facts."
                 ),
             },
@@ -216,7 +210,7 @@ def _rss_headlines(url, timeout=10, retries=1, retry_delay=1.0):
     "Fetch today's top news headlines from Google News and BBC News (top 5 from each). "
     "Use when the user asks what the news is, what's happening, or for top headlines — "
     "instead of web-searching for news. Returns headlines with titles, short summaries, "
-    "source URLs, and publication times. Speak the stories plainly; no URLs.",
+    "source URLs, and publication times.",
     {
         "type": "object",
         "properties": {},
@@ -358,12 +352,14 @@ def _data_horizon(today, max_end):
 @tool(
     "get_weather",
     "Weather forecast for Rochester, MN (no location argument needed). Use this whenever the "
-    "user asks about the weather, temperature, rain or chance of rain, wind, or what to wear. "
-    "This prompt states today's date; compute the target date(s) from it and pass ISO dates "
-    "(YYYY-MM-DD). For one day, pass start_date only. For a span (e.g. 'this week'), pass both "
-    "start_date and end_date (inclusive). With no arguments it returns today. Reliable up to "
-    "~10 days ahead (model-dependent); the tool reports the actual available range, so a date "
-    "beyond the data horizon is reported as such rather than failing.",
+    "user asks about the weather, temperature, rain or chance of rain, wind, or what to wear "
+    "(the household's local weather). If they ask about a different city, say you only cover "
+    "Rochester and offer a web search instead. "
+    "Today's date is provided in the context; compute the target date(s) from it and pass ISO dates "
+    "(YYYY-MM-DD; 'today' and 'tomorrow' also work). For one day, pass start_date only. For a span (e.g. 'this week'), pass both "
+    "start_date and end_date (inclusive). With no arguments it returns today. The tool "
+    "reports the actual available range (about ten days ahead); a date beyond the data "
+    "horizon is reported as such rather than failing.",
     {
         "type": "object",
         "properties": {
