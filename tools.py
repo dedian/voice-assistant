@@ -89,7 +89,7 @@ def _searx_search(params):
 
 @tool(
     "web_search",
-    "Search the web. Use this for current events, recent news, or any fact you're not confident about or that may have changed. Returns the top results with titles and short snippets. For 'today'/'recent'/'latest'/'this week'/'this month'/'this year' questions, set time_range so the results are fresh.",
+    "Search the web. Use this for current events, recent news, or any fact you're not confident about or that may have changed. Returns the top results with titles and short snippets. For 'today'/'recent'/'latest'/'this week'/'this month'/'this year' questions, set time_range so the results are fresh. When the answer depends on the year, include the current year in the query (e.g. 'box office gross 2026').",
     {
         "type": "object",
         "properties": {
