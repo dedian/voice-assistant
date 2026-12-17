@@ -12,6 +12,7 @@ Tool results are dicts so the LLM can phrase them for speech; raw data is never 
 import json
 import re
 import html
+import time
 import xml.etree.ElementTree as ET
 from concurrent.futures import ThreadPoolExecutor
 
@@ -178,21 +179,36 @@ BBC_NEWS_RSS = "https://feeds.bbci.co.uk/news/rss.xml"
 _BBC_DATE = "{http://purl.org/dc/elements/1.1/}date"
 
 
-def _rss_headlines(url):
-    """Fetch one RSS feed; return up to NEWS_MAX_PER_SOURCE headline dicts."""
-    r = requests.get(url, headers={"User-Agent": "Mozilla/5.0 (pi-assistant)"}, timeout=15)
-    r.raise_for_status()
-    root = ET.fromstring(r.content)
-    out = []
-    for item in root.findall(".//item")[:NEWS_MAX_PER_SOURCE]:
-        desc = html.unescape(re.sub(r"<[^>]+>", "", item.findtext("description") or "")).strip()
-        out.append({
-            "title": (item.findtext("title") or "").strip() or "Untitled",
-            "url": (item.findtext("link") or "").strip(),
-            "summary": desc[:300] + ("..." if len(desc) > 300 else ""),
-            "published": (item.findtext("pubDate") or item.findtext(_BBC_DATE) or "").strip(),
-        })
-    return out
+def _rss_headlines(url, timeout=10, retries=1, retry_delay=1.0):
+    """Fetch one RSS feed; return up to NEWS_MAX_PER_SOURCE headline dicts.
+
+    Google News RSS intermittently answers 200 with an empty channel (and
+    occasional 429s/timeouts), so a failed or empty fetch is retried once.
+    Raises if it still fails — the caller degrades that source to a note.
+    """
+    last_err = "feed returned no items"
+    for attempt in range(retries + 1):
+        try:
+            r = requests.get(url, headers={"User-Agent": "Mozilla/5.0 (pi-assistant)"}, timeout=timeout)
+            r.raise_for_status()
+            items = ET.fromstring(r.content).findall(".//item")[:NEWS_MAX_PER_SOURCE]
+            if not items:
+                raise ValueError("feed returned no items")
+            out = []
+            for item in items:
+                desc = html.unescape(re.sub(r"<[^>]+>", "", item.findtext("description") or "")).strip()
+                out.append({
+                    "title": (item.findtext("title") or "").strip() or "Untitled",
+                    "url": (item.findtext("link") or "").strip(),
+                    "summary": desc[:300] + ("..." if len(desc) > 300 else ""),
+                    "published": (item.findtext("pubDate") or item.findtext(_BBC_DATE) or "").strip(),
+                })
+            return out
+        except Exception as e:
+            last_err = str(e) or type(e).__name__
+        if attempt < retries:
+            time.sleep(retry_delay)
+    raise RuntimeError(last_err)
 
 
 @tool(
@@ -413,6 +429,36 @@ def get_weather(start_date="", end_date=""):
     if notes:
         out["note"] = " ".join(notes)
     return out
+
+
+# --- Morning briefing (composite: today+tomorrow weather + top news) ---
+# One call instead of two tool round-trips: the model gets weather + headlines
+# in a single result and summarizes them in one spoken pass (weather first,
+# then the biggest stories). Both sub-calls are existing tools, so this adds
+# no new data sources — it just saves an LLM round-trip and a bridge phrase.
+
+@tool(
+    "morning_briefing",
+    "Fetch a morning briefing in a single call: today's and tomorrow's weather plus today's top "
+    "news headlines (Google News + BBC, top 5 each). Use this when the user asks for a briefing, "
+    "'what's up', 'what's going on today', or a quick summary of the day — instead of calling "
+    "get_weather and fetch_news separately. Summarize the result into a short spoken pattern: "
+    "weather first (highs/lows, rain chance, anything worth planning around), then the biggest "
+    "stories, one line each. Don't read the full lists item by item.",
+    {
+        "type": "object",
+        "properties": {},
+        "required": [],
+    },
+)
+def morning_briefing():
+    # Run both in parallel: weather is one Open-Meteo call, news is two RSS
+    # fetches (already parallel inside fetch_news). A failing side degrades to
+    # its own error dict, same as calling the tools directly.
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        wf = pool.submit(get_weather, "today", "tomorrow")
+        nf = pool.submit(fetch_news)
+    return {"weather": wf.result(), "news": nf.result()}
 
 
 def dispatch(tool_call):

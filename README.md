@@ -32,7 +32,7 @@ data/results live under `experiments/`.
 | `server.py` | Networked assistant server: WebSocket + HTTPS on one port (8765), serves `web/index.html`, TLS by default (`--no-tls` to disable) |
 | `client.py` | Terminal client: hands-free mic streaming (server-side VAD) + `!` PTT fallback; streamed TTS playback; permissive SSL for the self-signed cert |
 | `chat.py` | Chat engine + REPL: multi-turn, streaming, tool loop via `run_turn()` (used by both REPL and server). Commands: `/quit`, `/reset`, `/prompt`, `/voices` |
-| `tools.py` | Tool registry (`@tool` decorator): `get_time`, `web_search` (SearXNG), `web_crawl` (Crawl4AI), `get_weather` (Open-Meteo, Rochester MN), `fetch_news` (Google News + BBC RSS, top 5 each) |
+| `tools.py` | Tool registry (`@tool` decorator): `get_time`, `web_search` (SearXNG), `web_crawl` (Crawl4AI), `get_weather` (Open-Meteo, Rochester MN), `fetch_news` (Google News + BBC RSS, top 5 each), `morning_briefing` (composite: today+tomorrow weather + top news in one call) |
 | `stt.py` | STT: Parakeet TDT 0.6B v3 (onnx-asr, CPU int8); `transcribe()`, `record_ptt()` (push-to-talk), peak-normalize; zero VRAM |
 | `vad.py` | Streaming Silero VAD v6 (ONNX) + endpointing state machine: `VadGate.feed(chunk)` → finished utterances for hands-free capture |
 | `tts.py` | TTS backends: Breeze TTS 2 HTTP/WS clients (`BreezeSynthesizer`/`BreezeSpeaker`, default) + Kokoro-82M (`Synthesizer`/`Speaker`, fallback) |

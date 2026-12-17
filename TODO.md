@@ -171,6 +171,32 @@ fixed yet — this is the list to work through.
       first helper (so `dispatch` called the helper, not `get_weather`) — helpers now sit
       *above* the decorator.
 
+## Morning briefing (added 2026-12)
+
+- [x] **`morning_briefing` composite tool** (`tools.py`) — one call returns today's +
+      tomorrow's weather (reuses `get_weather("today", "tomorrow")`) and top news
+      (`fetch_news()`), fetched in parallel via `ThreadPoolExecutor`. For "briefing /
+      what's up / what's going on today" — saves an LLM round-trip + a bridge phrase vs
+      two separate calls. No new data sources; the tool description tells the model to
+      summarize into a spoken pattern (weather first, then the biggest stories, one line
+      each). Live-verified on `qwen3.8-27b-gguf` (resident model, no swap): "what's up
+      this morning?" and "give me a quick morning briefing" both fire it (5–6 s
+      end-to-end, clean spoken summaries); negative control "what time is it?" →
+      `get_time` (no over-triggering). Dispatch-level: 0.3 s wall, both sides populated.
+      **Pending:** listening test on `qwen4-35b-a3b-gguf-call` (summary length there is
+      unvalidated — same caveat as tool narration). Extensible: calendar/reminders are
+      the natural next sections to fold in.
+- [x] **Google News RSS intermittently returns empty** (user-reported: `"google": []`
+      in briefing output). Root cause: `_rss_headlines` made one attempt and a 200-with-
+      zero-`<item>`s (a known Google flake), 429, or timeout silently became `[]` —
+      no retry, and the empty case never even added the failure `note`. Fixed in
+      `tools.py`: a failed *or empty* fetch is retried once (1 s delay, 10 s timeout per
+      attempt; parallelism unchanged), and a still-failing source raises so `fetch_news`
+      degrades it to a note ("google feed failed: feed returned no items") instead of a
+      silent `[]` — the model can now say what's missing. Healthy path unchanged (0.34 s,
+      5+5 items); mocked tests cover empty→success, always-empty→raise, timeout→success,
+      429→raise, and per-source degradation. **Server restart needed** to pick up the fix.
+
 ## Found during live testing (2026-12)
 
 - [x] **Crash after `/voices`: `'list' object has no attribute 'stream_tts'`** (`chat.py`) —
