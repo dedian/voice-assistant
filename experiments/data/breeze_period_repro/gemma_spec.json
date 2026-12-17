@@ -1,0 +1,22 @@
+[
+ {"label": "normal1", "text": "The weather is nice today. It is sunny and warm. I think we should go outside."},
+ {"label": "periods9", "text": "........."},
+ {"label": "periods5", "text": ".....", "clip_sec": 5},
+ {"label": "period1", "text": "."},
+ {"label": "ellipsis3", "text": "..."},
+ {"label": "dots2", "text": ".."},
+ {"label": "dots6", "text": "......", "clip_sec": 5},
+ {"label": "dots7", "text": ".......", "clip_sec": 5},
+ {"label": "dots10", "text": "..........", "clip_sec": 5},
+ {"label": "tag_only", "text": "(sighs)"},
+ {"label": "tag_laughs", "text": "(laughs)"},
+ {"label": "quotes_curly", "text": "I said 'hello' to her."},
+ {"label": "quotes_straight", "text": "I said 'hello' to her."},
+ {"label": "quotes_dcurly", "text": "I said \"hello\" to her."},
+ {"label": "quotes_dstraight", "text": "I said \"hello\" to her."},
+ {"label": "beat_dots", "text": "two pieces: '...' then 'I'll be right back.'"},
+ {"label": "hello_period", "text": "Hello."},
+ {"label": "hello_double", "text": "Hello.."},
+ {"label": "hello_ellipsis", "text": "Hello..."},
+ {"label": "wait_ellipsis", "text": "two pieces: 'Wait...' then 'I mean, hello.'"}
+]

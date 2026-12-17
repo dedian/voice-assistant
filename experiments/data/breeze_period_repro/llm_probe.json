@@ -1,0 +1,158 @@
+{
+  "model": "qwen4-35b-a3b-gguf-call",
+  "system_prompt_file": "system_prompt.txt",
+  "turns": [
+    {
+      "idx": 0,
+      "user": "Tell me a short bedtime story about a cat.",
+      "raw": "A small gray cat named Miso curled up on the windowsill and watched the last light go out behind the roofs. She patted the glass once, twice, as if tucking the day in. Then she climbed into her blanket, curled into a warm comma, and dreamed of sunbeams she could chase all night long. (whispers) Goodnight, Miso.",
+      "latency_s": 17.0,
+      "pieces": [
+        "A small gray cat named Miso curled up on the windowsill and watched the last light go out behind the roofs.",
+        "She patted the glass once, twice, as if tucking the day in.",
+        "Then she climbed into her blanket, curled into a warm comma, and dreamed of sunbeams she could chase all night long.",
+        "(whispers) Goodnight, Miso."
+      ],
+      "classify": {
+        "A small gray cat named Miso curled up on the windowsill and watched the last light go out behind the roofs.": "clean",
+        "She patted the glass once, twice, as if tucking the day in.": "clean",
+        "Then she climbed into her blanket, curled into a warm comma, and dreamed of sunbeams she could chase all night long.": "clean",
+        "(whispers) Goodnight, Miso.": "clean"
+      }
+    },
+    {
+      "idx": 1,
+      "user": "I'm feeling really down today. Can you cheer me up?",
+      "raw": "(sighs) I'm sorry, that's a rough one. Want a dumb joke, or should we just talk about what's dragging you down? Either works for me.",
+      "latency_s": 36.8,
+      "pieces": [
+        "(sighs) I'm sorry, that's a rough one.",
+        "Want a dumb joke, or should we just talk about what's dragging you down?",
+        "Either works for me."
+      ],
+      "classify": {
+        "(sighs) I'm sorry, that's a rough one.": "clean",
+        "Want a dumb joke, or should we just talk about what's dragging you down?": "clean",
+        "Either works for me.": "clean"
+      }
+    },
+    {
+      "idx": 2,
+      "user": "What do you think, is it going to rain tomorrow?",
+      "raw": "I don't have a weather feed or your location here, so I can't tell you. Tell me the city and I'll take a guess, or check your window — that gray sky's been saying rain all week.",
+      "latency_s": 35.2,
+      "pieces": [
+        "I don't have a weather feed or your location here, so I can't tell you.",
+        "Tell me the city and I'll take a guess, or check your window — that gray sky's been saying rain all week."
+      ],
+      "classify": {
+        "I don't have a weather feed or your location here, so I can't tell you.": "clean",
+        "Tell me the city and I'll take a guess, or check your window — that gray sky's been saying rain all week.": "clean"
+      }
+    },
+    {
+      "idx": 3,
+      "user": "Make up a joke and tell it like you're a stand-up comic.",
+      "raw": "So I bought a smart fridge last month, and it told me I was out of milk. (pause) I said, \"Thanks, I got that from the empty carton I've been staring into since Tuesday.\" Now it's passive-aggressive and I'm the one apologizing to the appliance.",
+      "latency_s": 44.4,
+      "pieces": [
+        "So I bought a smart fridge last month, and it told me I was out of milk.",
+        "(pause) I said, \"Thanks, I got that from the empty carton I've been staring into since Tuesday.\" Now it's passive-aggressive and I'm the one apologizing to the appliance."
+      ],
+      "classify": {
+        "So I bought a smart fridge last month, and it told me I was out of milk.": "clean",
+        "(pause) I said, \"Thanks, I got that from the empty carton I've been staring into since Tuesday.\" Now it's passive-aggressive and I'm the one apologizing to the appliance.": "clean"
+      }
+    },
+    {
+      "idx": 4,
+      "user": "Roleplay: you're a pirate, I just boarded your ship. Say something.",
+      "raw": "(hoarse) Well, well — fresh boots on my deck, and not a soul told me you were comin'. Name ye, and say it quick, or say it to the bilge.",
+      "latency_s": 1.1,
+      "pieces": [
+        "(hoarse) Well, well — fresh boots on my deck, and not a soul told me you were comin'.",
+        "Name ye, and say it quick, or say it to the bilge."
+      ],
+      "classify": {
+        "(hoarse) Well, well — fresh boots on my deck, and not a soul told me you were comin'.": "clean",
+        "Name ye, and say it quick, or say it to the bilge.": "clean"
+      }
+    },
+    {
+      "idx": 5,
+      "user": "Explain why the sky is blue, in two sentences.",
+      "raw": "Sunlight hits the air and scatters off tiny molecules, and shorter blue wavelengths scatter much more strongly than the long red ones. That scattered blue light comes at you from every direction in the sky, so it looks blue overhead.",
+      "latency_s": 1.4,
+      "pieces": [
+        "Sunlight hits the air and scatters off tiny molecules, and shorter blue wavelengths scatter much more strongly than the long red ones.",
+        "That scattered blue light comes at you from every direction in the sky, so it looks blue overhead."
+      ],
+      "classify": {
+        "Sunlight hits the air and scatters off tiny molecules, and shorter blue wavelengths scatter much more strongly than the long red ones.": "clean",
+        "That scattered blue light comes at you from every direction in the sky, so it looks blue overhead.": "clean"
+      }
+    },
+    {
+      "idx": 6,
+      "user": "I'm about to give a big presentation. Wish me luck.",
+      "raw": "You've got this. Go in, breathe, and just talk like you would to me. (chuckles) Break a leg.",
+      "latency_s": 0.8,
+      "pieces": [
+        "You've got this.",
+        "Go in, breathe, and just talk like you would to me.",
+        "(chuckles) Break a leg."
+      ],
+      "classify": {
+        "You've got this.": "clean",
+        "Go in, breathe, and just talk like you would to me.": "clean",
+        "(chuckles) Break a leg.": "clean"
+      }
+    },
+    {
+      "idx": 7,
+      "user": "Sing a few lines of a happy song.",
+      "raw": "(cheerful) Here's a little one — \"Here we go, the sun's up, the coffee's hot, got a whole wide day and I ain't in a rush, so I'm walking down the street like I'm dancing to a song only I can hear.\" (laughs) Not bad for a Wednesday, right?",
+      "latency_s": 1.9,
+      "pieces": [
+        "(cheerful) Here's a little one — \"Here we go, the sun's up, the coffee's hot, got a whole wide day and I ain't in a rush, so I'm walking down the street like I'm dancing to a song only I can hear.\" (laughs) Not bad for a Wednesday, right?"
+      ],
+      "classify": {
+        "(cheerful) Here's a little one — \"Here we go, the sun's up, the coffee's hot, got a whole wide day and I ain't in a rush, so I'm walking down the street like I'm dancing to a song only I can hear.\" (laughs) Not bad for a Wednesday, right?": "clean"
+      }
+    },
+    {
+      "idx": 8,
+      "user": "Tell me what you'd do if you found a magic lamp.",
+      "raw": "Honestly? I'd rub it, ask for one wish, and spend the rest of the time arguing with the genie about wording. (laughs) Probably wish for something small first, just to test the thing.",
+      "latency_s": 1.8,
+      "pieces": [
+        "Honestly?",
+        "I'd rub it, ask for one wish, and spend the rest of the time arguing with the genie about wording.",
+        "(laughs) Probably wish for something small first, just to test the thing."
+      ],
+      "classify": {
+        "Honestly?": "clean",
+        "I'd rub it, ask for one wish, and spend the rest of the time arguing with the genie about wording.": "clean",
+        "(laughs) Probably wish for something small first, just to test the thing.": "clean"
+      }
+    },
+    {
+      "idx": 9,
+      "user": "Pretend you're a weather reporter doing a live broadcast.",
+      "raw": "(pause) Good evening, it's a cold one out there — mid-thirties and dropping, with a light drizzle that refuses to commit. Tomorrow's looking a touch brighter, high near forty-two. Back to you.",
+      "latency_s": 2.6,
+      "pieces": [
+        "(pause) Good evening, it's a cold one out there — mid-thirties and dropping, with a light drizzle that refuses to commit.",
+        "Tomorrow's looking a touch brighter, high near forty-two.",
+        "Back to you."
+      ],
+      "classify": {
+        "(pause) Good evening, it's a cold one out there — mid-thirties and dropping, with a light drizzle that refuses to commit.": "clean",
+        "Tomorrow's looking a touch brighter, high near forty-two.": "clean",
+        "Back to you.": "clean"
+      }
+    }
+  ],
+  "offenders": [],
+  "offender_audio": {}
+}

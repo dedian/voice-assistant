@@ -4,3 +4,9 @@ __pycache__/
 test_output.wav
 certs/
 # auto-generated self-signed TLS — server.py regenerates it on startup
+
+# local session backups (not source)
+*.bak-*
+
+# regenerable diagnostic audio (harness: experiments/breeze_period_repro.py, seed 42)
+experiments/data/breeze_period_repro/*.wav

@@ -36,7 +36,7 @@ data/results live under `experiments/`.
 | `stt.py` | STT: Parakeet TDT 0.6B v3 (onnx-asr, CPU int8); `transcribe()`, `record_ptt()` (push-to-talk), peak-normalize; zero VRAM |
 | `vad.py` | Streaming Silero VAD v6 (ONNX) + endpointing state machine: `VadGate.feed(chunk)` → finished utterances for hands-free capture |
 | `tts.py` | TTS backends: Breeze TTS 2 HTTP/WS clients (`BreezeSynthesizer`/`BreezeSpeaker`, default) + Kokoro-82M (`Synthesizer`/`Speaker`, fallback) |
-| `run-breeze-server.sh` | Starts breeze-server (Breeze TTS 2 q8_0, Vulkan) on `:8137` for `--tts-backend breeze` |
+| `run-breeze-server.sh` | Starts breeze-server (Breeze TTS 2 q4_k-dd2, Vulkan) on `:8137` for `--tts-backend breeze` |
 | `web/index.html` | Browser client (mic capture, barge-in, chat UI) served by `server.py` over the same port as the WS |
 | `system_prompt.txt` | Current best system prompt |
 | `.venv/` | Python 3.12 venv (uv-managed): kokoro, sounddevice, scipy, numpy, onnx-asr, websockets |
@@ -159,7 +159,8 @@ Tested via `edge_cases.py` (27 single-shot + 3 multi-turn). Handled well: ASR-st
 
 - **What**: Breeze TTS 2 (BreezeBlue/Breeze-TTS-2, 3B, English + Chinese) via the
   Breeze-TTS-2.cpp runtime — a separate `breeze-server` process (Vulkan backend,
-  q8_0 GGUF from HoppouAI/Breeze-TTS-2.cpp, ~4.3GB VRAM). Not a llama.cpp model.
+  q4_k-dd2 GGUF from HoppouAI/Breeze-TTS-2.cpp, ~3GB VRAM; A/B'd vs q8_0 in 2026-12,
+  no audible difference). Not a llama.cpp model.
 - **Wiring**: `tts.py` `BreezeSynthesizer`/`BreezeSpeaker` are thin HTTP clients with
   the same interface as the Kokoro classes; `server.py` / `chat.py` take
   `--tts-backend breeze` (+ `--breeze-url`). Start the server with

@@ -63,6 +63,51 @@ def speakable(text: str) -> str:
     return text.strip()
 
 
+# Breeze TTS vocal-event tags (docs.breezeblue.ai/guides/audio-tags). The model may
+# emit these per the system prompt; Breeze vocalizes them, Kokoro can't — so the
+# Kokoro paths strip them (words kept, cue dropped) instead of reading them aloud.
+_AUDIO_TAG_RE = re.compile(
+    r"\((?:laughs|chuckles|sighs|gasps|snorts|yawns|whispers|pause|clears throat)\)"
+)
+
+
+def strip_audio_tags(text: str) -> str:
+    """Drop Breeze vocal-event tags so Kokoro doesn't read them aloud."""
+    text = _AUDIO_TAG_RE.sub(" ", text)
+    return re.sub(r"[ \t]+", " ", text).strip()
+
+
+# Tags Breeze vocalizes well — the curated list the system prompt offers the
+# model, minus (pause). Anything tag-shaped that isn't here is stripped before
+# it reaches Breeze, where unknown tags render as garbled blips (measured:
+# invented (hoarse)/(cheerful) -> 0.6 s voiced nonsense). (pause) is dropped
+# on purpose too: Breeze vocalizes it as a short voiced "ah" instead of a
+# pause, so removing it from the text is what makes it true silence.
+BREEZE_TAG_ALLOWLIST = frozenset({
+    "(laughs)", "(chuckles)", "(sighs)", "(gasps)",
+    "(snorts)", "(yawns)", "(whispers)", "(clears throat)",
+})
+
+# 1-3 lowercase words in parens = tag-shaped. The system prompt makes audio
+# tags the only expected parenthetical content, so anything else of this shape
+# is an invented tag. Capitalized, punctuated, or longer parentheticals pass
+# through untouched (Breeze just speaks the words).
+_TAG_LIKE_RE = re.compile(r"\([a-z]+(?: [a-z]+){0,2}\)")
+
+
+def sanitize_breeze_tags(text: str) -> str:
+    """Drop tag-shaped parentheticals Breeze doesn't render well.
+
+    Keeps BREEZE_TAG_ALLOWLIST; strips invented tags ((hoarse), (cheerful),
+    ...) and (pause). May return '' for tag-only text — callers must treat
+    empty as 'nothing to say'.
+    """
+    text = _TAG_LIKE_RE.sub(
+        lambda m: m.group(0) if m.group(0) in BREEZE_TAG_ALLOWLIST else "",
+        text)
+    return re.sub(r"[ \t]+", " ", text).strip()
+
+
 def pick_device(prefer: str = "auto") -> str:
     """auto: use CUDA if torch sees the GPU with enough free VRAM, else CPU."""
     if prefer != "auto":
@@ -128,7 +173,7 @@ class Speaker:
         return name in VOICES
 
     def say(self, text: str):
-        self._q.put(speakable(text))
+        self._q.put(strip_audio_tags(speakable(text)))
 
     def wait(self):
         self._q.join()
@@ -175,7 +220,7 @@ class Synthesizer:
 
     def synthesize(self, text: str) -> np.ndarray:
         """text -> float32 mono at SAMPLE_RATE (no playback)."""
-        gen = self._pipe(speakable(text), voice=self._voice)
+        gen = self._pipe(strip_audio_tags(speakable(text)), voice=self._voice)
         return np.concatenate([c for _, _, c in gen])
 
 
@@ -297,7 +342,7 @@ class BreezeSynthesizer:
     def synthesize(self, text: str) -> np.ndarray:
         """text -> float32 mono at SAMPLE_RATE (no playback), same contract as
         Synthesizer.synthesize. Blocks until the whole response has streamed."""
-        text = speakable(text)
+        text = sanitize_breeze_tags(speakable(text))
         if not text:
             return np.zeros(0, dtype=np.float32)
         body = {"text": text, "cfg_scale": "1.0", "seed": "42"}
@@ -414,8 +459,10 @@ class BreezeWSSession:
         return self
 
     def feed(self, text):
-        """Queue one client-split sentence; 'flush' speaks it as its own piece."""
-        text = speakable(text)
+        """Queue one client-split sentence; 'flush' speaks it as its own piece.
+        Tag-only pieces (e.g. a lone (pause) line) sanitize to '' and are
+        skipped — that is what makes (pause) true silence."""
+        text = sanitize_breeze_tags(speakable(text))
         if text:
             self._ws.send(json.dumps({"type": "flush", "text": text}))
 

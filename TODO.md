@@ -304,29 +304,41 @@ fixed yet — this is the list to work through.
 
 - [x] **Integration** — `tts.py` `BreezeSynthesizer`/`BreezeSpeaker` (HTTP clients for
       breeze-server, same interface as the Kokoro classes); `--tts-backend breeze` on
-      `server.py` + `chat.py`; `run-breeze-server.sh` (q8_0, Vulkan, port 8137).
-      Model + runtime live in `~/models/breeze-tts-2/` (HoppouAI/Breeze-TTS-2.cpp q8_0
-      GGUF + v0.1.7 prebuilt binaries). The bundled reference clip auto-registers as
+      `server.py` + `chat.py`; `run-breeze-server.sh` (q4_k-dd2, Vulkan, port 8137).
+      Model + runtime live in `~/models/breeze-tts-2/` (HoppouAI/Breeze-TTS-2.cpp
+      q4_k-dd2 GGUF + v0.1.7 prebuilt binaries; q8_0 kept as the quality reference —
+      A/B'd 2026-12, no audible difference, q4 saves ~1.3GB VRAM). The bundled reference clip auto-registers as
       saved voice `default` (persisted in `~/models/breeze-tts-2/voices/`). Smoke-tested
       end-to-end on CPU 2026-12-14: health, registration, clone synth, voice-design
       synth, server boot. Test audio: `experiments/data/breeze/`.
 - [ ] **Listening test** — A/B Breeze vs Kokoro on real assistant replies, then pick the
       default backend. Samples in `experiments/data/breeze/`; ad-hoc CLI: `~/models/breeze-tts-2/bin/breeze-cli`.
+      Also: `experiments/breeze_direction.py --instruction "..." --text "..."` for A/B'ing
+      stage/delivery instructions (the `instruction` field = delivery direction when sent with
+      `voice_id`; `--cfg-scale` >1 pushes harder toward it, harsh past ~2; outputs to
+      `experiments/data/breeze/`).
 - [ ] **Cross-sentence prosody consistency** — per-sentence HTTP requests are independent
       generations, so tone/volume drifted between sentences (open-cascade sounded more
       consistent: its `BANDS` prompt shaping keeps turns to 1–2 short sentences, and it
-      runs the maker's bf16 PyTorch runtime, not the q8_0 cpp port). Implemented
+      runs the maker's bf16 PyTorch runtime, not the cpp port). Implemented
       `server.py --tts-mode {auto,sentence,turn}` (2026-12), then the WS session API
       (`~/models/breeze-tts-2/bin/docs/websocket.md`) became `--tts-mode stream` and the
       default — feed the LLM stream as it arrives, session keeps continuity. `auto`/`turn`
       removed in the 2026-12 simplification (stream + sentence remain). **Pending:** live
       listening test with breeze-server up (needs LLM evicted). Also worth measuring:
       per-sentence RMS/pitch drift (extend `experiments/`).
-- [ ] **VRAM coexistence** — q8_0 needs ~4.3GB and stays resident (v0.1.7 has no
-      idle-unload); the voice LLM holds ~12–14GB of the 16GB GPU. Options: run breeze
+- [ ] **VRAM coexistence** — q4_k-dd2 needs ~3GB (q8_0 was ~4.3GB) and stays resident
+      (v0.1.7 has no idle-unload); the voice LLM holds ~12–14GB of the 16GB GPU. Options: run breeze
       with `--cpu` (~0.35× realtime, works now), evict the LLM before speaking
       (llama-swap globalTTL / manual stop), or wrap requests in an eviction hook.
       Decide + document; `--te-cpu` saves ~1GB video memory if it ever gets close.
+- [ ] **Audio cues (vocal-event tags)** — system prompt v18 (2026-12) tells the model to
+      emit Breeze's English audio tags (9 curated: laughs/chuckles/sighs/gasps/snorts/yawns/
+      whispers/pause/clears throat) with a "at most one per reply, never on factual answers"
+      policy; `tts.py strip_audio_tags()` strips them on the Kokoro paths only. Smoke-tested
+      on qwen3.8-27b-gguf (correct tag choice, clean factual answers, no model swap). **Pending:**
+      listening test with breeze-server up — does Breeze actually vocalize them at mika, and do
+      they sound natural mid-stream? Tags only render on the Breeze backend.
 - [ ] **GPU latency** — measure time-to-first-audio + realtime factor on the 5070 Ti
       (upstream claims ~2× realtime on a 3060, <150ms first audio); CPU numbers don't
       transfer. Needs the LLM evicted (see above).

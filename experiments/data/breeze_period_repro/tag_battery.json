@@ -1,0 +1,72 @@
+{
+  "tag_pause": {
+    "pieces": [
+      "(pause)"
+    ],
+    "dur_s": 0.48,
+    "stt": "Ah yeah."
+  },
+  "tag_chuckles": {
+    "pieces": [
+      "(chuckles)"
+    ],
+    "dur_s": 0.56,
+    "stt": "Ha"
+  },
+  "tag_gasps": {
+    "pieces": [
+      "(gasps)"
+    ],
+    "dur_s": 0.72,
+    "stt": ""
+  },
+  "tag_snorts": {
+    "pieces": [
+      "(snorts)"
+    ],
+    "dur_s": 1.12,
+    "stt": "Uh."
+  },
+  "tag_yawns": {
+    "pieces": [
+      "(yawns)"
+    ],
+    "dur_s": 1.68,
+    "stt": "W"
+  },
+  "tag_whispers": {
+    "pieces": [
+      "(whispers)"
+    ],
+    "dur_s": 1.6,
+    "stt": "Sort of a month."
+  },
+  "tag_clears": {
+    "pieces": [
+      "(clears throat)"
+    ],
+    "dur_s": 1.76,
+    "stt": ""
+  },
+  "tag_hoarse": {
+    "pieces": [
+      "(hoarse)"
+    ],
+    "dur_s": 0.64,
+    "stt": "Uh"
+  },
+  "tag_cheerful": {
+    "pieces": [
+      "(cheerful)"
+    ],
+    "dur_s": 0.64,
+    "stt": "Um"
+  },
+  "tag_pause_inline": {
+    "pieces": [
+      "(pause) I said, thanks."
+    ],
+    "dur_s": 1.2,
+    "stt": "I said thanks, but"
+  }
+}
